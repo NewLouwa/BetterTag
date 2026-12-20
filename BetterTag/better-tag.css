@@ -56,3 +56,21 @@
  .bt-added { font-size:.68rem }
 }
 .bt-file { position:absolute; left:.5rem; bottom:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.78rem; pointer-events:none }
+.bt-library { padding-block:2rem; overflow-wrap:anywhere }
+.bt-library .bt-row,.bt-chips { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center }
+.bt-library select.form-control { width:auto; max-width:100% }
+.bt-grid { display:grid; gap:1rem; margin-top:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr)) }
+.bt-grid article { border:1px solid rgba(140,155,168,.4); border-radius:.65rem; overflow:hidden; background:rgba(140,155,168,.07) }
+.bt-grid img { width:100%; aspect-ratio:16/9; object-fit:cover }
+.bt-grid-body { display:flex; gap:.6rem; padding:1rem; flex-direction:column }
+.bt-grid label { width:100% }
+.bt-grid small { opacity:.8 }
+.bt-chips { max-width:100%; font-size:.85rem }
+.bt-size .bt-chips button { white-space:normal; overflow-wrap:anywhere; max-width:100% }
+.bt-tabs { display:flex; flex-wrap:wrap; flex-basis:100%; gap:.25rem; border-bottom:1px solid rgba(140,155,168,.35) }
+.bt-tabs button { border:0; background:transparent; color:inherit; opacity:.78; font-size:.92rem; padding:.45rem .8rem; border-bottom:3px solid transparent }
+.bt-tabs button:hover,.bt-tabs button[aria-pressed=true] { opacity:1; background:rgba(140,155,168,.15); border-color:var(--primary,#137bb0) }
+.bt-sync { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; border:1px solid rgba(140,155,168,.35); border-radius:.5rem; padding:.8rem; margin:1rem 0 }
+.bt-sync small:last-child { flex-basis:100% }
+.bt-sync .bt-code { max-width:100%; width:18rem }
+@media(max-width:600px) { .bt-tabs button { flex:1 1 44%; padding:.4rem } }

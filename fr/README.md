@@ -1,8 +1,26 @@
-# Better Tag 0.5.0
+# Better Tag 0.6.0
 
 [English](../README.md)
 
 Extension pour la page principale Scènes. Testée avec Edge sur Stash v0.32.1 dans un environnement Windows isolé.
+
+## Bibliothèque de collections
+
+Ouvre **Better Tag** dans les catégories ou **Gérer les collections** dans Scènes. Ajoute des favoris, filtre par dossier et change l’ordre par glisser-déposer ou avec les flèches. Tu peux modifier la description et choisir comme couverture l’identifiant d’une scène du résultat. Le bouton aléatoire ouvre une scène du dernier résultat. Les pastilles retirent les filtres individuellement.
+
+La grille conserve dans ce navigateur la dernière vue ouverte, modifications temporaires comprises, les identifiants de toutes les pages, la somme des tailles connues des scènes et l’heure du calcul. Le premier résultat sert de référence. Marque les nouveautés comme vues pour actualiser cette référence sans modifier l’historique de lecture. Les collections fermées ne lancent aucune requête en arrière-plan. La capacité du navigateur limite le cache.
+
+Le fichier JSON transfère les règles et la présentation entre navigateurs utilisant la même base Stash. Il peut contenir des recherches privées. Importe uniquement des fichiers de confiance. L’import ajoute des copies et renomme les doublons. La restauration annule la dernière modification de la bibliothèque. La synchronisation entre appareils est facultative.
+
+## Synchronisation et onglets
+
+1. Ouvre **Better Tag → Collections** dans Stash en HTTPS ou sur localhost. Clique sur **Activer la synchro**, puis **Afficher le code**. Garde ce code privé.
+2. Sur le second appareil connecté au même Stash, colle le code et clique sur **Associer**. Exporte d’abord les collections de ce navigateur si tu veux les conserver. L’association les remplace après confirmation.
+3. Ouvre Scènes ou Collections. Quand la page est visible, Better Tag synchronise les modifications après édition, au retour sur la page et toutes les minutes. **Synchroniser** lance une vérification immédiate. Si les deux copies ont changé, choisis laquelle conserver. Évite les modifications simultanées, car Stash ne garantit pas une écriture atomique des réglages.
+
+Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
+
+Dans Scènes, les onglets **Filtres**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
 
 ## Installation
 
@@ -26,7 +44,7 @@ Les bornes s’appliquent uniquement à la liste ouverte. Elles sont conservées
 
 ## Collections intelligentes
 
-Ouvrir **Collections** dans Scènes. Choisir un modèle ou régler la recherche, les critères Stash, la taille, la date, les poids et le stockage. Cocher les conditions supplémentaires souhaitées, donner un nom puis cliquer sur **Créer**. Le navigateur conserve les règles sans enregistrer une liste d’identifiants ni créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
+Ouvrir **Collections** dans Scènes. Choisir un modèle ou régler la recherche, les critères Stash, la taille, la date, les poids et le stockage. Cocher les conditions supplémentaires souhaitées, donner un nom puis cliquer sur **Créer**. Le navigateur conserve les règles sans créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
 
 - **Ajouts des 7 derniers jours** inclut aujourd’hui. **4K et plus ce mois-ci** commence au premier jour du mois en cours. Un fichier vidéo au moins doit atteindre 3840 × 2160 dans un sens ou dans l’autre.
 - **Jamais regardées > 10 Go** et **Sans tags > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
@@ -48,7 +66,7 @@ Dans Scènes, ouvrir **Tags pondérés** et choisir jusqu’à trois tags par no
 
 ## Stockage
 
-Ouvrir **Stockage** dans Scènes pour analyser tous les résultats filtrés. Fermer ce panneau retire les critères supplémentaires et rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
+Ouvrir **Stockage** dans Scènes pour analyser tous les résultats filtrés. Retirer la pastille Stockage rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
 
 - Les filtres portent sur le poids en Mo par minute et le débit total du fichier en Mb/s. Pour une scène multifichier, les tailles et les durées sont additionnées. Le débit est pondéré par la durée. Une mesure manquante exclut une scène seulement si le filtre en a besoin.
 - Jamais regardées demande un compteur de lectures à zéro et aucune durée de lecture ou position de reprise positive dans Stash. Les lecteurs externes peuvent ne pas signaler les lectures. Le raccourci des vidéos lourdes fixe un minimum modifiable de 5 Go.
@@ -62,4 +80,4 @@ Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 
 
 ## Installation depuis le catalogue
 
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.5.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.6.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.

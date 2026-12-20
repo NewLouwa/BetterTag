@@ -3,6 +3,14 @@ const {size,bounds,select,collect,since}=require('../BetterTag/better-tag.js');
 const {measurements,summarize,storageOptions,defaults}=require('../BetterTag/better-tag.js');
 const {weights,makeScorer,initialTags,tagText}=require('../BetterTag/better-tag.js');
 const {recipes,smartMatch,monthStart,due}=require('../BetterTag/better-tag.js');
+test('collection snapshots cover all pages and flag partial totals',()=>{
+ const rows=[{id:'1',bytes:7n},{id:'2',bytes:null},{id:'3',bytes:5n}];
+ const view=select(rows,{smart:{id:'custom-42'}},{page:2,per_page:1,sort:'filesize',direction:'ASC'});
+ assert.deepEqual(view.members,[3,1,2]);
+ assert.deepEqual(view.ids,[1]);
+ assert.equal(view.partial,true);
+ assert.equal(view.filesize,12);
+});
 test('collections combine dimensions, tags and indexed tracks without inventing matches',()=>{
  const row={id:'7',tagIds:[],dimensions:[{width:2160,height:3840}],captions:[]};
  const flags={uhd:true,multi:true,french:true,untagged:true};
@@ -152,4 +160,10 @@ test('a rolling shortcut is recalculated each day',()=>{
       assert.equal(dateInput({days:7}).value,'2026-06-'+String(day-6).padStart(2,'0'));
     }
   } finally {global.Date=RealDate;}
+});
+test('collection size uses readable units',()=>{
+ const {librarySize}=require('../BetterTag/better-tag.js');
+ assert.equal(librarySize(12500,true),'12,5 ko');
+ assert.equal(librarySize(7,false),'7 B');
+ assert.equal(librarySize(1450000000,false),'1.45 GB');
 });

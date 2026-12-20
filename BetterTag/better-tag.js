@@ -215,7 +215,7 @@
     const cards=options||score?Object.fromEntries(page.map(r=>[r.id,{
       score:scores.get(r.id),minute:r.minute,rate:r.rate,
       saving:options?r.files.reduce((sum,f)=>sum+estimatedSaving(f,options.target),0):null}])):null;
-    return {cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
+    return {...(smart?.id?.startsWith('custom-')?{members:result.map(x=>Number(x.id)),partial:result.some(x=>x.bytes==null)}:{}),cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
       ids:page.map(r=>Number(r.id)),
       stats:options?summarize(result,options.target):null,
       unknown:rows.filter(r=>r.bytes==null&&(lo!=null||hi!=null)).length};
@@ -268,8 +268,13 @@
     const draft=read(sessionStorage,'size',null);
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
   }
+  function librarySize(bytes,fr) {
+    const unit=bytes>=1e12?4:bytes>=1e9?3:bytes>=1e6?2:bytes>=1000?1:0;
+    const label=(fr?['o','ko','Mo','Go','To']:['B','kB','MB','GB','TB'])[unit];
+    return (bytes/1000**unit).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
+  }
   if (typeof window==='undefined') {
-    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -333,7 +338,7 @@
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter,catalog,tracks);
+        const {ids,count,filesize,unknown,stats,cards,members,partial}=select(cache.rows,range,filter,catalog,tracks);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -342,6 +347,11 @@
           if (scenes.some(s=>!s)) throw Error('changed');
         }
         signal.throwIfAborted();
+        if(members) {
+          const id=range.smart.id;
+          if(!read(localStorage,'seen.'+id,null))write(localStorage,'seen.'+id,members);
+          write(localStorage,'result.'+id,{ids:members,count,bytes:filesize,unknown:partial,at:Date.now()});
+        }
         report({unknown,count,stats,cards,at:Date.now()});
         return {data:{findScenes:{__typename:'FindScenesResultType',count,filesize,duration:null,scenes}}};
       }
@@ -531,6 +541,252 @@
         button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
         selected&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
   }
+  const route='/plugins/better-tag';
+  const french=()=>localStorage.getItem('betterTag.lang')==='fr';
+  function saveLibrary(next) {
+    const old=read(localStorage,'collections',[]);
+    if(!write(localStorage,'backup',old)) return false;
+    return write(localStorage,'collections',next);
+  }
+  // Only encrypted collection definitions leave this browser. Pairing codes stay local.
+  const to64=bytes=>btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join(''));
+  const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function syncRequest(query,variables={}) {
+    const response=await fetch('/graphql',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(20000),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
+    if(!response.ok) throw Error('network');
+    const {data,errors}=await response.json();
+    if(errors||!data) throw Error('network');
+    return data;
+  }
+  async function vault() {
+    const {configuration}=await syncRequest('query BetterTagVault { configuration { plugins(include:["BetterTag"]) } }');
+    if(!configuration.plugins)throw Error('network');
+    return configuration.plugins.BetterTag||configuration.plugins.bettertag||{};
+  }
+  const signatureOf=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  let busy=false;
+  async function exchange(mode,code) {
+    if(busy)return 'busy';
+    busy=true;
+    try{
+      const initial=read(localStorage,'pair',null);
+      const token=code||initial?.code;
+      if(!token)return 'off';
+      if(!/^[a-f0-9]{64}$/.test(token))throw Error('code');
+      const raw=Uint8Array.from(token.match(/../g),x=>parseInt(x,16));
+      const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+      const slot='v1'+await signatureOf(raw);
+      const items=read(localStorage,'collections',[]);
+      const local=JSON.stringify(items);
+      const bytes=new TextEncoder().encode(local);
+      const hash=await signatureOf(bytes);
+      const cfg=await vault(),remote=cfg[slot];
+      const unchanged=()=>JSON.stringify(read(localStorage,'collections',[]))===local&&
+        JSON.stringify(read(localStorage,'pair',null))===JSON.stringify(initial);
+      if(!unchanged())return 'changed';
+      if(!remote&&mode!=='create')throw Error('code');
+      const dirty=initial?.hash!==hash, newer=initial?.rev!==remote?.rev;
+      if(mode==='auto'&&dirty&&newer)return 'conflict';
+      if(mode==='join'||mode==='pull'||(mode==='auto'&&newer)){
+        const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(remote.iv)},key,from64(remote.data));
+        const library=JSON.parse(new TextDecoder().decode(decoded));
+        if(!Array.isArray(library))throw Error();
+        const digest=await signatureOf(decoded);
+        if(!unchanged())return 'changed';
+        if(!saveLibrary(library))throw Error();
+        if(!write(localStorage,'pair',{code:token,rev:remote.rev,hash:digest}))throw Error();
+        return 'received';
+      }
+      if(mode==='auto'&&!dirty)return 'ok';
+      if(bytes.length>512000)throw Error('large');
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const data=to64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes));
+      const record={iv:to64(iv),data,rev:to64(crypto.getRandomValues(new Uint8Array(16)))};
+      const latest=await vault();
+      if(!unchanged())return 'changed';
+      if(latest[slot]?.rev!==remote?.rev)return 'conflict';
+      await syncRequest('mutation BetterTagSync($input:Map!){configurePlugin(plugin_id:"BetterTag",input:$input)}',{input:{...latest,[slot]:record}});
+      if((await vault())[slot]?.rev!==record.rev)return 'conflict';
+      if(JSON.stringify(read(localStorage,'pair',null))!==JSON.stringify(initial))return 'changed';
+      if(!write(localStorage,'pair',{code:token,rev:record.rev,hash}))throw Error();
+      return 'ok';
+    }finally{busy=false;}
+  }
+  function Sync({t,items,onReceive,compact=false}) {
+    const [status,show]=R.useState('');
+    const [entry,type]=R.useState('');
+    const [visible,reveal]=R.useState(false);
+    const paired=read(localStorage,'pair',null);
+    const available=!!window.crypto?.subtle;
+    const run=async(mode='auto',code)=>{
+      if(!available||busy)return;
+      show('busy');
+      try{
+        const state=await exchange(mode,code);
+        if(state==='received'||state==='changed')onReceive(read(localStorage,'collections',[]));
+        show(state);type('');
+      }catch(e){show(['large','code'].includes(e.message)?e.message:'failed');}
+    };
+    R.useEffect(()=>{
+      if(!paired||!available)return;
+      const refresh=()=>{if(!document.hidden)run();};
+      const timer=setTimeout(refresh,550),poll=setInterval(refresh,60000);
+      document.addEventListener('visibilitychange',refresh);
+      return ()=>{clearTimeout(timer);clearInterval(poll);document.removeEventListener('visibilitychange',refresh);};
+    },[items,paired?.code,available]);
+    R.useEffect(()=>{
+      const update=e=>{
+        if(e.key==='betterTag.collections')onReceive(read(localStorage,'collections',[]));
+        if(e.key==='betterTag.pair'){reveal(false);show('changed');}
+      };
+      window.addEventListener('storage',update);return ()=>window.removeEventListener('storage',update);
+    },[]);
+    const msg={
+      busy:t('Syncing…','Synchronisation…'),ok:t('Up to date','À jour'),received:t('Received','Reçu'),
+      changed:t('Local changes pending','Modifications en attente'),conflict:t('Conflict. Choose a version in Collections.','Conflit. Choisis une version dans Collections.'),
+      code:t('Unknown pairing code','Code inconnu'),large:t('Library exceeds 512 KB','Bibliothèque supérieure à 512 ko'),
+      failed:t('Sync failed. Local data retained.','Échec de la synchro. Données locales conservées.')
+    }[status];
+    const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls,disabled:status==='busy',onClick:action},label);
+    if(compact)return paired?h('small',{className:'bt-sync-note'},t('Sync · ','Synchro · '),available?msg:'HTTPS'):null;
+    return h('section',{className:'bt-sync'},
+      h('strong',null,t('Device sync','Synchro entre appareils')),
+      h('small',{'aria-live':'polite'},msg),
+      !available?h('small',null,t('Use HTTPS or localhost to pair.','Utilise HTTPS ou localhost pour associer un appareil.')):
+      paired?h(R.Fragment,null,
+        button(t('Sync now','Synchroniser'),()=>run(),'now'),
+        button(visible?t('Hide code','Masquer le code'):t('Show code','Afficher le code'),()=>reveal(!visible),'reveal'),
+        visible&&h('input',{readOnly:true,className:'form-control bt-code',value:paired.code,onClick:e=>e.target.select(),'aria-label':t('Private pairing code','Code privé')}),
+        status==='conflict'&&['pull','push'].map(mode=>h('span',{key:mode},button(mode==='pull'?t('Use server version','Garder le serveur'):t('Use this device','Garder cet appareil'),()=>{
+          if(confirm(t('Overwrite the other version?','Remplacer l’autre version ?')))run(mode);
+        },mode))),
+        button(t('Disconnect','Déconnecter'),()=>{
+          if(confirm(t('Keep a local copy and disconnect? Save the code first.','Garder une copie locale et déconnecter ? Conserve le code avant de continuer.'))){
+            localStorage.removeItem('betterTag.pair');reveal(false);show('off');
+          }
+        },'disconnect')):
+      h(R.Fragment,null,
+        button(t('Enable sync','Activer la synchro'),()=>run('create',Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')),'enable'),
+        h('input',{className:'form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
+        button(t('Pair','Associer'),()=>{
+          if(entry&&(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?'))))run('join',entry);
+        },'join')),
+      h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
+  }
+  function Grid() {
+    const t=(en,fr)=>french()?fr:en;
+    const [items,setItems]=R.useState(()=>read(localStorage,'collections',[]));
+    const [folder,filter]=R.useState('');
+    const [error,warn]=R.useState('');
+    const [editing,edit]=R.useState(null);
+    const [,update]=R.useReducer(n=>n+1,0);
+    const drag=R.useRef(null);
+    const file=R.useRef(null);
+    function save(next) {
+      if(JSON.stringify(items)!==JSON.stringify(read(localStorage,'collections',[])))
+        return warn(t('Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'));
+      if(!saveLibrary(next)) return warn(t('Storage full','Stockage saturé'));
+      setItems(next);edit(null);warn('');
+    }
+    function replace(item){save(items.map(x=>x.id===item.id?item:x));}
+    function move(id,index){
+      const item=items.find(x=>x.id===id);
+      if(!item||index<0||index>=items.length)return;
+      const next=items.filter(x=>x!==item);next.splice(index,0,item);save(next);
+    }
+    function exportFile(){
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,items},null,2)],{type:'application/json'}));
+      link.download='BetterTag.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    }
+    async function importFile(e){
+      const f=e.target.files[0];e.target.value='';if(!f)return;
+      try{
+        if(f.size>2000000)throw Error();
+        const data=JSON.parse(await f.text(),(key,value)=>{
+          if(['__proto__','constructor','prototype'].includes(key))throw Error();
+          return value;
+        });
+        if(data.version!==1||!Array.isArray(data.items)||!data.items.length||data.items.length>500)throw Error();
+        const names=new Set(items.map(x=>x.name));
+        const incoming=data.items.map((x,i)=>{
+          if(typeof x.name!=='string'||!x.name.trim()||typeof x.query!=='string'||typeof x.sort!=='string'||
+            !['ASC','DESC'].includes(x.direction)||!x.native||typeof x.native!=='object'||Array.isArray(x.native)||
+            !x.draft||typeof x.draft!=='object'||!x.flags||typeof x.flags!=='object'||
+            [x.description,x.folder].some(v=>v!=null&&typeof v!=='string'))throw Error();
+          storageOptions(x.draft);
+          let name=x.name,n=2;while(names.has(name))name=x.name+' ('+(n++)+')';names.add(name);
+          return {...x,name,id:'custom-'+Date.now()+'-'+i};
+        });
+        if(confirm(t('Add collections from a trusted file? ','Ajouter les collections d’un fichier de confiance ? ')+incoming.length)){
+          save([...items,...incoming]);filter('');
+        }
+      }catch{warn(t('Invalid collection file','Fichier de collections invalide'));}
+    }
+    const btn=(label,onClick,props={})=>h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},label);
+    function card(x){
+      const key='result.'+x.id, data=read(localStorage,key,null),ids=data?.ids||[];
+      const seen=new Set(read(localStorage,'seen.'+x.id,ids));
+      const fresh=ids.filter(id=>!seen.has(id)).length;
+      const cover=ids.includes(x.cover)?x.cover:ids[0];
+      const index=items.indexOf(x);
+      const title=t('Open','Ouvrir');
+      return h('article',{key:x.id,draggable:!editing,onDragStart:e=>{drag.current=x.id;e.dataTransfer.setData('text/plain',x.id);},
+        onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();move(drag.current,index);drag.current=null;},onDragEnd:()=>drag.current=null},
+        cover&&h('img',{loading:'lazy',src:'/scene/'+cover+'/screenshot',alt:''}),
+        h('div',{className:'bt-grid-body'},
+          h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite','Favori'),'aria-pressed':!!x.star}),h('strong',null,x.name)),
+          x.folder&&h('small',null,x.folder),x.description&&h('div',null,x.description),
+          data?h(R.Fragment,null,h('span',null,data.count+t(' scenes · ',' scènes · ')+librarySize(data.bytes,french())+(data.unknown?' + ?':'')),
+            h('small',null,t('Last result ','Dernier résultat ')+new Date(data.at).toLocaleString()),
+            fresh>0&&btn('+'+fresh+t(' new · Mark seen',(fresh===1?' nouveauté':' nouveautés')+' · Marquer comme vues'),()=>{
+              if(write(localStorage,'seen.'+x.id,ids))update();else warn(t('Storage full','Stockage saturé'));
+            })):h('small',null,t('Open to calculate','Ouvrir pour calculer')),
+          h('div',{className:'bt-row'},
+            btn(title,()=>{if(write(sessionStorage,'pending',x.id))location.assign('/scenes');else warn(t('Storage unavailable','Stockage indisponible'));},{className:'btn btn-primary btn-sm bt-launch'}),
+            ids.length>0&&btn(t('Random scene','Scène aléatoire'),()=>location.assign('/scenes/'+ids[Math.floor(Math.random()*ids.length)])),
+            btn(t('Edit','Modifier'),()=>edit(x)),
+            btn(t('Duplicate','Dupliquer'),()=>{
+              let name=x.name+' (2)',n=3;while(items.some(y=>y.name===name))name=x.name+' ('+(n++)+')';
+              save([...items,{...x,id:'custom-'+Date.now(),name}]);
+            }),
+            btn('↑',()=>move(x.id,index-1),{disabled:index===0}),btn('↓',()=>move(x.id,index+1),{disabled:index===items.length-1})),
+          editing?.id===x.id&&h('form',{onSubmit:e=>{
+            e.preventDefault();const name=editing.name.trim();
+            if(!name||items.some(y=>y.id!==x.id&&y.name===name))return warn(t('Choose a unique name','Choisis un nom unique'));
+            replace({...editing,name});filter('');
+          }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
+            h('label',{key:k},label,h('input',{className:'form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
+            h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
+    }
+    return h('main',{className:'container bt-library'},
+      h('h2',null,'Better Tag · Collections'),
+      h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
+      h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
+      h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:'/scenes'},t('Scenes','Scènes')),
+        h('select',{className:'form-control form-control-sm',value:folder,onChange:e=>filter(e.target.value)},
+          h('option',{value:''},t('All folders','Tous les dossiers')),h('option',{value:'*'},t('Favorites','Favoris')),
+          ...[...new Set(items.map(x=>x.folder).filter(Boolean))].map(v=>h('option',{key:v,value:'/'+v},v))),
+        btn(t('Export JSON','Exporter JSON'),exportFile,{disabled:!items.length}),
+        btn(t('Import JSON','Importer JSON'),()=>file.current.click()),
+        h('input',{ref:file,type:'file',hidden:true,accept:'.json',onChange:importFile}),
+        btn(t('Restore previous version','Restaurer la version précédente'),()=>{
+          const prior=read(localStorage,'backup',null);
+          if(prior&&confirm(t('Restore previous collections?','Restaurer les collections précédentes ?'))){save(prior);filter('');}
+        },{disabled:!read(localStorage,'backup',null)})),
+      error&&h('p',{role:'alert'},error),
+      h('div',{className:'bt-grid'},...items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1))).map(card)));
+  }
+  api.register.route(route,Grid);
+  api.patch.before('MainNavBar.MenuItems',props=>{
+    const {Bootstrap,ReactRouterDOM}=api.libraries;
+    const icon=h('svg',{className:'svg-inline--fa nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0',width:'1em',height:'1em',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
+      h('path',{d:'M2 3h10l10 10-9 9L2 11Z',strokeLinejoin:'round'}),h('circle',{cx:7,cy:8,r:1.5}));
+    const tile=h(Bootstrap.Nav.Link,{as:'div',eventKey:route,className:'col-4 col-sm-3 col-md-2 col-lg-auto'},
+      h(ReactRouterDOM.NavLink,{to:route,exact:true,activeClassName:'active',className:'btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center'},icon,h('span',null,'Better Tag')));
+    return [{...props,children:h(R.Fragment,null,props.children,tile)}];
+  });
   function Panel({toolbar,active,status,apply,tracks}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
@@ -602,7 +858,8 @@
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
     },[period,monthly,signature,filter]);
     const [library,setLibrary]=R.useState(()=>read(localStorage,'collections',[]));
-    const [showLibrary,display]=R.useState(()=>!!active?.draft.smart);
+    const [tab,selectTab]=R.useState(()=>read(localStorage,'tab',active?.draft.smart?'collections':'filters'));
+    function switchTab(id){write(localStorage,'tab',id);selectTab(id);}
     const [title,setTitle]=R.useState('');
     const [flags,choose]=R.useState(()=>active?.draft.smart||{});
     const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
@@ -651,13 +908,21 @@
         submit(value,true,true);
       } catch(e) {warn(e.message==='criteria'?'criteria':'collection');}
     }
+    R.useEffect(()=>{
+      const id=read(sessionStorage,'pending',null);
+      if(!id)return;
+      write(sessionStorage,'pending',null);
+      const target=library.find(x=>x.id===id);
+      if(target){foldBar(false);switchTab('collections');loadCollection(target);}
+    },[]);
     function leave() {
       const prior=read(sessionStorage,'prior',null);
       if(prior) loadCollection(prior,true);
       else submit({...draft,smart:null});
     }
     function persist(next) {
-      if(!write(localStorage,'collections',next)){warn('storage');return false;}
+      if(JSON.stringify(library)!==JSON.stringify(read(localStorage,'collections',[]))){warn('conflict');return false;}
+      if(!saveLibrary(next)){warn('storage');return false;}
       setLibrary(next);warn('');return true;
     }
     function saveCollection(replace=false) {
@@ -667,7 +932,7 @@
       try {
         storageOptions(draft);
         const id=replace?smart.id:'custom-'+Date.now();
-        const item={...snapshot(draft),id,name:label,flags:{
+        const item={...(replace?currentItem:{}),...snapshot(draft),id,name:label,flags:{
           multi:!!flags.multi,french:!!flags.french,uhd:!!flags.uhd,untagged:!!flags.untagged
         }};
         if(persist([...library.filter(x=>x.id!==id),item])) loadCollection(item);
@@ -675,7 +940,10 @@
     }
     function removeCollection(item) {
       if(!window.confirm(t('Delete this collection only? ','Supprimer uniquement cette collection ? ')+item.name)) return;
-      if(persist(library.filter(x=>x.id!==item.id))&&smart?.id===item.id) leave();
+      if(persist(library.filter(x=>x.id!==item.id))){
+        for(const key of ['seen.','result.'])localStorage.removeItem('betterTag.'+key+item.id);
+        if(smart?.id===item.id)leave();
+      }
     }
     function collectionUI() {
       const condition=(key,label)=>h('label',{key},h('input',{type:'checkbox',checked:!!flags[key],
@@ -685,6 +953,7 @@
       return h('section',{className:'bt-collections'},
         h('div',{className:'bt-row'},
           h('strong',null,t('Smart collections','Collections intelligentes')),
+          h('a',{className:'btn btn-sm btn-primary bt-grid-link',href:route},t('Manage collections','Gérer les collections')),
           h('small',null,t('Opening a collection replaces the current filters. Exit restores them.',
             'Ouvrir une collection remplace les filtres actuels. Quitter les rétablit.')),
           h('label',null,t('Auto refresh','Actualisation'),
@@ -754,6 +1023,13 @@
       value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
+    const chips=[
+      (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>submit({...active.draft,min:'',max:'',exclusive:false})],
+      active?.draft.storage&&[t('Storage','Stockage'),()=>submit({...active.draft,storage:null})],
+      active?.range.tags&&['Tags',()=>submit({...active.draft,ranking:null})],
+      current&&[t('Added','Ajout'),()=>added(null)],
+      smart&&[collectionName,leave]
+    ].filter(Boolean);
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
       button((fold?'▸ ':'▾ ')+'Better Tag',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
@@ -779,11 +1055,14 @@
         h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
-      button(t('Collections','Collections'),()=>display(!showLibrary),showLibrary,'bt-open-collections'),
+      !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
+        ...[['filters',t('Filters','Filtres')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
+          h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>{
+            switchTab(id);
+            if(id==='storage'&&!draft.storage)submit({...draft,storage:defaults});
+          }},label,(id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
+      h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
-      button(t('Tag weights','Tags pondérés'),()=>draft.ranking?
-        submit({...draft,ranking:null}):set({...draft,ranking:initialTags()}),!!draft.ranking,'bt-open-tags'),
-      button(t('Storage','Stockage'),()=>submit({...draft,storage:draft.storage?null:defaults}),!!draft.storage,'bt-open-storage'),
       active&&h('span',{className:'bt-status',role:'status'},
         (active.range.tags?(active.range.tags.order!=='native'&&filter.sortBy==='filesize'?
           t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
@@ -793,7 +1072,9 @@
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
       button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang'),
-      !fold&&showLibrary&&collectionUI(),
+      chips.length>0&&h('span',{className:'bt-chips'},String(chips.length),...chips.map(([label,remove],i)=>
+        h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
+      !fold&&tab==='collections'&&collectionUI(),
       !fold&&calendar&&h('div',{className:'bt-row bt-calendar'},
         ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
           h('label',{key:label},label,h('input',{type:'date',className:'form-control form-control-sm',value:val,
@@ -801,10 +1082,10 @@
         button(t('Apply dates','Valider les dates'),calendarApply,true),
         button(t('Cancel','Annuler'),()=>{open(false);warn('');})),
       !fold&&h('div',{className:'bt-row bt-quick'},
-        ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
-        ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
+        ...(tab==='filters'?[1,7,30]:[]).map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
+        ...(tab==='filters'?[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']]:[]).map(([unit,min,max])=>
           button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}))),
-        button(t('Reset','Réinitialiser'),()=>{added(null);submit(empty,false,true);}),
+        button(t('Reset','Réinitialiser'),()=>{switchTab('filters');added(null);submit(empty,false,true);}),
         h('div',{className:'bt-save'},
           h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
             placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),
@@ -813,9 +1094,11 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
-      !fold&&draft.ranking&&h(TagEditor,{draft,set,submit,active,t,fr,button}),
-      !fold&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
+      !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
+      !fold&&tab==='storage'&&!draft.storage&&button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})),
+      !fold&&tab==='storage'&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
       error&&h('span',{role:'alert'},({
+        conflict:t('Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'),
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
         collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
         criteria:t('Cannot restore a native filter.','Impossible de restaurer un filtre natif.'),

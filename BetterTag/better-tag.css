@@ -6,6 +6,15 @@
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
 .bt-size .bt-status { font-size:.85rem }
 .bt-size button { white-space:nowrap }
+.bt-collections { width:100%; min-width:0; font-size:.9rem }
+.bt-collections label { display:flex; align-items:center; gap:.3rem; margin:0 }
+.bt-collections .bt-row { margin:.4rem 0 }
+.bt-recipes { display:flex; flex-wrap:wrap; gap:.4rem; margin:.5rem 0 }
+.bt-collections .btn-group { max-width:100% }
+.bt-collections button { white-space:normal; overflow-wrap:anywhere }
+.bt-current { font-size:.84rem; font-weight:600; overflow-wrap:anywhere }
+.bt-index { display:block; padding:.25rem 0 }
+.bt-collections .bt-row input.bt-collection-name { width:13rem; max-width:100% }
 .bt-tags { width:100%; min-width:0; font-size:.9rem }
 .bt-tags label,.bt-slot { display:flex; gap:.4rem; align-items:center; margin:0; min-width:0 }
 .bt-slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.9rem; margin:.6rem 0 }

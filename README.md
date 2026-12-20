@@ -1,4 +1,4 @@
-# Better Tag 0.4.0
+# Better Tag 0.5.0
 
 [Français](fr/README.md)
 
@@ -22,6 +22,19 @@ Extract the BetterTag folder containing BetterTag.yml, better-tag.js and better-
 File size is the sum of distinct indexed video files per scene. It can lag behind disk changes until a scan. Missing sizes are counted separately and omitted when limits apply. Card badges are rounded. Bounds are compared in bytes.
 
 Size limits persist across navigation and reloads in the current tab. Clear them before starting an unrelated search. Saved filters, URLs, queues, global operations and external clients do not carry them. During size filtering the duration aggregate is omitted. The browser reads the native query in batches of 500 before pagination and caches one set of sizes for up to 60 seconds. Use Refresh after library changes. Concurrent updates may require a retry. The optional BT_TEST_UI test variable points to a directory of trusted UI plugins for the coexistence fixtures.
+
+## Smart collections
+
+Open **Collections** in Scenes. Choose a built-in collection or set a search, filters, size, date, tag weights and storage criteria, then enter a collection name and click **Create**. Only select the additional checkboxes you want to require. A collection stores its rules in this browser. It saves neither the matching IDs nor a Stash group. Other plugins’ temporary selections are outside the saved rules.
+
+- **Added in the last 7 days** includes today. **4K+ added this month** starts on the first day of the current month and requires a video file at least 3840 × 2160 in either orientation.
+- **Unplayed over 10 GB** and **Untagged over 2 GB** use strict lower bounds. Editing the minimum or unit restores inclusive size filtering. Untagged means no direct scene tags.
+- **Multiple audio tracks** uses the primary MKV summary supplied by BetterPlayer. **French subtitles** combines its embedded track index with Stash caption language codes. Missing or partial indexes only return known matches. Better Tag does not trigger a media scan.
+- **Potential savings at 5 Mb/s** uses the storage estimator below. It never writes media.
+
+Opening a collection replaces the current list criteria. **Exit collection** restores your previous filters. A named collection can be updated or renamed with **Update collection**. The × button deletes only that local definition after confirmation. Create a named copy to customize a built-in collection. Names, search terms and filters are stored locally on this browser profile.
+
+Results are recalculated on opening and periodically while the list is visible (default 5 minutes, adjustable to 1, 5, 15 or 30 minutes). The timer checks every 10 seconds and on return to the tab. Selecting cards pauses periodic refresh. **Refresh** forces an immediate check. Changes made to active filters affect the open view. Save them to keep changes on reopening. Closed collections recalculate the next time you open them. Results depend on the latest Stash and BetterPlayer indexes.
 
 ## Tag weights
 
@@ -48,4 +61,4 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.4.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.5.0) into a new BetterTag directory inside plugins. Use only one installation method.

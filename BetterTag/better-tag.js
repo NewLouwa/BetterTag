@@ -71,9 +71,44 @@
   function tagText(value) {
     return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   }
+  function smartMatch(row,smart,tracks) {
+    if(!smart) return true;
+    if(smart.untagged&&row.tagIds?.length!==0) return false;
+    if(smart.uhd&&!row.dimensions?.some(f=>Math.max(f.width,f.height)>=3840&&Math.min(f.width,f.height)>=2160)) return false;
+    const info=tracks?.items?.[row.id];
+    if(smart.multi&&!(info?.audio?.length>=2)) return false;
+    const french=code=>/^(fr|fra|fre)([-_]|$)/i.test(code||'');
+    if(smart.french&&!row.captions?.some(c=>french(c.language_code))&&!info?.subs?.some(french)) return false;
+    return true;
+  }
+  function monthStart(now=new Date()) {
+    return since(now.getDate(),now);
+  }
+  function due(now,last,minutes,visible,selected) {
+    return visible&&!selected&&now-last>=minutes*60000;
+  }
+  function recipes(t) {
+    const recipe=(id,name,values={},date=null,flags={},sort='filesize')=>({
+      id,name,draft:{min:'',max:'',unit:1,...values},date,flags,sort,direction:'DESC',native:{},query:''
+    });
+    return [
+      recipe('week',t('Added in the last 7 days','Ajouts des 7 derniers jours'),{},{days:7},{},'created_at'),
+      recipe('large',t('Unplayed over 10 GB','Jamais regardées > 10 Go'),{min:'10',exclusive:true,storage:{...defaults,unseen:true}}),
+      recipe('month',t('4K+ added this month','4K et plus ce mois-ci'),{},{month:true},{uhd:true},'created_at'),
+      recipe('bare',t('Untagged over 2 GB','Sans tags > 2 Go'),{min:'2',exclusive:true},null,{untagged:true}),
+      recipe('multi',t('Multiple audio tracks','Plusieurs pistes audio'),{},null,{multi:true}),
+      recipe('french',t('French subtitles','Sous-titres français'),{},null,{french:true}),
+      recipe('save',t('Potential savings at 5 Mb/s','Gain potentiel à 5 Mb/s'),{storage:{...defaults,gains:true}})
+    ];
+  }
   function storageOptions(draft) {
     const tags=weights(draft.ranking);
-    const range=tags?{lo:null,hi:null,...bounds(draft),tags}:bounds(draft);
+    const smart=draft.smart;
+    const range=tags||smart?{lo:null,hi:null,...bounds(draft),tags,smart}:bounds(draft);
+    if(draft.exclusive&&range?.lo!=null) {
+      range.lo+=1n;
+      if(range.hi!=null&&range.lo>range.hi) throw Error('range');
+    }
     if (!draft.storage) return range;
     const raw=draft.storage;
     function decimal(key) {
@@ -150,16 +185,17 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options,tags},filter,catalog=[]) {
+  function select(rows,{lo,hi,options,tags,smart},filter,catalog=[],tracks=null) {
     const score=tags&&makeScorer(tags,catalog);
     const scores=new Map();
     const result=rows.filter(r=>{
+      if(!smartMatch(r,smart,tracks)) return false;
       if(score) {
         const value=score(r.tagIds);
         if(value==null) return false;
         scores.set(r.id,value);
       }
-      return ((lo==null&&hi==null&&(options||tags))||
+      return ((lo==null&&hi==null&&(options||tags||smart))||
       (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options));
     });
     if (filter.sort==='filesize') {
@@ -195,6 +231,8 @@
         if (seen.has(scene.id)) throw Error('changed');
         seen.add(scene.id);
         const row='play_count' in scene?measurements(scene):{id:scene.id,bytes:size(scene.files)};
+        if(scene.captions) row.captions=scene.captions;
+        if(scene.files?.[0]?.width!==undefined) row.dimensions=scene.files;
         if(scene.tags) row.tagIds=scene.tags.map(t=>t.id);
         rows.push(row);
       }
@@ -212,6 +250,7 @@
       const [modifier,value,value2]=spec.fixed;
       return {modifier,value,value2:value2||undefined};
     }
+    if(spec.month) return {modifier:'GREATER_THAN',value:monthStart()};
     if(spec.days) return {modifier:'GREATER_THAN',value:since(spec.days)};
     // Stash compares ISO timestamps against date strings. Midnight of the
     // following date is an exclusive upper bound for stored timestamps.
@@ -230,7 +269,7 @@
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
   }
   if (typeof window==='undefined') {
-    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText};
+    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -259,18 +298,20 @@
     promise.catch(()=>{if(directory?.promise===promise) directory=null;});
     return promise;
   }
-  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!){
-    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size} tags @include(if:$withTags){id}}}
+  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!){
+    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size width @include(if:$dims) height @include(if:$dims)}
+      captions @include(if:$subs){language_code} tags @include(if:$withTags){id}}}
   }`;
-  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!){
+  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{
-      id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate}
+      id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate width @include(if:$dims) height @include(if:$dims)}
+      captions @include(if:$subs){language_code}
       studio{id name} performers{id name}
     }}
   }`;
   // Only the list's FindScenes observer uses the private cache. All other
   // operations keep the host client, including mutations and configuration.
-  function scopedClient(parent,range,cache,report) {
+  function scopedClient(parent,range,cache,report,tracks) {
     const link=new A.ApolloLink(op=>new A.Observable(observer=>{
       const controller=new AbortController(), signal=controller.signal;
       const query=(document,variables)=>parent.query({query:document,variables,
@@ -279,19 +320,20 @@
         const {filter,scene_filter}=op.variables;
         const base={...filter,per_page:500,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
-        const withTags=!!range.tags;
-        const catalog=withTags?await tagDirectory(parent):[];
+        const withTags=!!(range.tags||range.smart?.untagged);
+        const dims=!!range.smart?.uhd,subs=!!range.smart?.french;
+        const catalog=range.tags?await tagDirectory(parent):[];
         signal.throwIfAborted();
-        const key=JSON.stringify([base,scene_filter,!!range.options,withTags]);
+        const key=JSON.stringify([base,scene_filter,!!range.options,withTags,dims,subs]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-            return (await query(range.options?detailed:minimal,{withTags,scene_filter,filter:{...base,page}})).data.findScenes;
+            return (await query(range.options?detailed:minimal,{withTags,dims,subs,scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter,catalog);
+        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter,catalog,tracks);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -300,7 +342,7 @@
           if (scenes.some(s=>!s)) throw Error('changed');
         }
         signal.throwIfAborted();
-        report({unknown,count,stats,cards});
+        report({unknown,count,stats,cards,at:Date.now()});
         return {data:{findScenes:{__typename:'FindScenesResultType',count,filesize,duration:null,scenes}}};
       }
       load().catch(err=>{
@@ -360,7 +402,7 @@
         h('label',null,h('input',{type:'checkbox',checked:o.gains,onChange:()=>apply({gains:!o.gains})}),
           t('Positive savings only','Gain positif uniquement')),
         button(t('Large & unplayed ≥ 5 GB','Jamais regardées ≥ 5 Go'),
-          ()=>submit({...draft,min:'5',max:'',unit:1,storage:{...o,unseen:true}})),
+          ()=>submit({...draft,min:'5',max:'',exclusive:false,unit:1,storage:{...o,unseen:true}})),
         o.group&&button((o.group.name||missing)+' ×',()=>apply({group:null}),true),
         button(t('Calculate','Calculer'),()=>apply({}),true,'bt-calculate'),
         button(t('Clear metrics','Effacer les critères de stockage'),()=>submit({...draft,storage:defaults}))),
@@ -489,7 +531,7 @@
         button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
         selected&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
   }
-  function Panel({toolbar,active,status,apply}) {
+  function Panel({toolbar,active,status,apply,tracks}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
     const [error,warn]=R.useState('');
@@ -527,6 +569,7 @@
     const signature=current?JSON.stringify([current.modifier,current.value.value,current.value.value2||'']):'';
     const matches=rule && signature===rule.signature;
     const period=matches&&rule.days;
+    const monthly=matches&&rule.month;
     function updateDate(next,spec) {
       const criteria=[];
       if (spec) {
@@ -548,16 +591,135 @@
     }
     // Refresh only the relative criterion we created. Respect edits in Stash.
     R.useEffect(()=>{
-      if (!period) return;
+      if (!period&&!monthly) return;
       function tick() {
-        if (document.visibilityState==='visible' && current.value.value!==since(period))
-          added({days:period});
+        if (document.visibilityState==='visible' && current.value.value!==(monthly?monthStart():since(period)))
+          added(monthly?{month:true}:{days:period});
       }
       tick();
       const timer=setInterval(tick,30000);
       document.addEventListener('visibilitychange',tick);
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
-    },[period,signature,filter]);
+    },[period,monthly,signature,filter]);
+    const [library,setLibrary]=R.useState(()=>read(localStorage,'collections',[]));
+    const [showLibrary,display]=R.useState(()=>!!active?.draft.smart);
+    const [title,setTitle]=R.useState('');
+    const [flags,choose]=R.useState(()=>active?.draft.smart||{});
+    const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
+    const smart=active?.draft.smart;
+    const templates=recipes(t);
+    const currentItem=[...templates,...library].find(x=>x.id===smart?.id);
+    const collectionName=currentItem?.name||smart?.name;
+    const isCustom=library.some(x=>x.id===smart?.id);
+    const selected=listSelect.hasSelection||listSelect.selectedIds?.size>0;
+    const refreshAt=R.useRef(Date.now());
+    R.useEffect(()=>{
+      if(!smart) return;
+      if(status.at) refreshAt.current=status.at;
+      function refresh() {
+        const now=Date.now();
+        if(status.count==null&&!status.failed) return;
+        if(!due(now,refreshAt.current,minutes,document.visibilityState==='visible',selected)) return;
+        refreshAt.current=now;
+        apply({...active},true);
+      }
+      const timer=setInterval(refresh,10000);
+      document.addEventListener('visibilitychange',refresh);
+      return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
+    },[active,status,minutes,selected]);
+    function snapshot(value) {
+      const rank=weights(value.ranking);
+      const scored=rank&&rank.order!=='native';
+      const date=matches?rule:current?{fixed:JSON.parse(signature)}:null;
+      const {smart:ignored,...clean}=value;
+      return {draft:clean,date,sort:scored?'filesize':filter.sortBy,
+        direction:scored?rank.order:filter.sortDirection,query:filter.searchTerm||'',
+        native:filter.makeSavedFilter(),flags:{}};
+    }
+    function loadCollection(item,exit=false) {
+      try {
+        const value={...item.draft,smart:exit?null:{...item.flags,id:item.id,name:item.name}};
+        storageOptions(value);
+        const next=filter.clone();
+        next.configureFromSavedFilter({find_filter:{q:item.query,sort:item.sort,direction:item.direction},
+          object_filter:item.native});
+        // Never silently broaden a collection if Stash cannot restore a criterion.
+        if(Object.keys(item.native).some(k=>!Object.hasOwn(next.makeSavedFilter(),k))) throw Error('criteria');
+        if(!smart&&!exit) write(sessionStorage,'prior',snapshot(active?.draft||empty));
+        setFilter(updateDate(next,item.date));
+        choose(item.flags||{});setTitle('');open(false);
+        submit(value,true,true);
+      } catch(e) {warn(e.message==='criteria'?'criteria':'collection');}
+    }
+    function leave() {
+      const prior=read(sessionStorage,'prior',null);
+      if(prior) loadCollection(prior,true);
+      else submit({...draft,smart:null});
+    }
+    function persist(next) {
+      if(!write(localStorage,'collections',next)){warn('storage');return false;}
+      setLibrary(next);warn('');return true;
+    }
+    function saveCollection(replace=false) {
+      const label=title.trim()||(replace?collectionName:'');
+      if(!label||[...templates,...library].some(p=>p.name===label&&(!replace||p.id!==smart.id)))
+        return warn('collectionName');
+      try {
+        storageOptions(draft);
+        const id=replace?smart.id:'custom-'+Date.now();
+        const item={...snapshot(draft),id,name:label,flags:{
+          multi:!!flags.multi,french:!!flags.french,uhd:!!flags.uhd,untagged:!!flags.untagged
+        }};
+        if(persist([...library.filter(x=>x.id!==id),item])) loadCollection(item);
+      } catch(e) {warn(e.message);}
+    }
+    function removeCollection(item) {
+      if(!window.confirm(t('Delete this collection only? ','Supprimer uniquement cette collection ? ')+item.name)) return;
+      if(persist(library.filter(x=>x.id!==item.id))&&smart?.id===item.id) leave();
+    }
+    function collectionUI() {
+      const condition=(key,label)=>h('label',{key},h('input',{type:'checkbox',checked:!!flags[key],
+        onChange:()=>choose({...flags,[key]:!flags[key]})}),label);
+      const bpNeeded=smart?.multi||smart?.french;
+      const partial=!tracks||tracks.unavailable||tracks.pending||tracks.errors;
+      return h('section',{className:'bt-collections'},
+        h('div',{className:'bt-row'},
+          h('strong',null,t('Smart collections','Collections intelligentes')),
+          h('small',null,t('Opening a collection replaces the current filters. Exit restores them.',
+            'Ouvrir une collection remplace les filtres actuels. Quitter les rétablit.')),
+          h('label',null,t('Auto refresh','Actualisation'),
+            h('select',{value:minutes,className:'form-control form-control-sm',onChange:e=>{
+              const n=Number(e.target.value);frequency(n);write(localStorage,'interval',n);
+            }},...[1,5,15,30].map(n=>h('option',{key:n,value:n},n+' min'))))),
+        h('div',{className:'bt-recipes'},...templates.map(p=>h('button',{key:p.id,type:'button',
+          'data-recipe':p.id,className:'btn btn-sm '+(smart?.id===p.id?'btn-primary':'btn-secondary'),
+          onClick:()=>loadCollection(p)},p.name))),
+        library.length>0&&h('div',{className:'bt-row'},...library.map(p=>h('span',{key:p.id,className:'btn-group'},
+          button(p.name,()=>loadCollection(p),smart?.id===p.id,'bt-custom'),
+          h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Delete ','Supprimer ')+p.name,
+            onClick:()=>removeCollection(p)},'×')))),
+        h('div',{className:'bt-row'},
+          h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
+          condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
+          condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
+          h('input',{className:'form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),
+            value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
+              if(e.key==='Enter'){e.preventDefault();saveCollection();}
+            }}),
+          button(t('Create','Créer'),()=>saveCollection(),false,'bt-create'),
+          isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),false,'bt-update')),
+        h('small',null,t('Includes Stash search, native criteria, Better Tag filters and the checked options. Changes require saving.',
+          'La collection reprend la recherche, les critères Stash, les filtres Better Tag et les options cochées. Enregistrer pour conserver les modifications.')),
+        smart&&h('div',{className:'bt-row'},
+          button(t('Exit collection','Quitter la collection'),leave,false,'bt-leave'),
+          h('small',null,selected?t('Refresh paused during selection','Actualisation suspendue pendant la sélection'):
+            status.at?t('Last check ','Dernière vérification ')+new Date(status.at).toLocaleTimeString(fr?'fr':'en'):
+            status.failed?t('Refresh failed','Échec de l’actualisation'):t('Refreshing…','Actualisation…'))),
+        bpNeeded&&h('small',{className:'bt-index'},partial?
+          t('BetterPlayer index missing or incomplete. Only known matches are shown.',
+            'Index BetterPlayer absent ou incomplet. Seules les correspondances connues sont affichées.'):
+          t('Embedded tracks from BetterPlayer’s indexed MKV files.','Pistes intégrées des MKV indexés par BetterPlayer.')));
+    }
     function keep(items) {
       if(!write(localStorage,'presets',items)) return warn('storage');
       save(items);warn('');
@@ -569,7 +731,7 @@
       const date=matches ? rule : current ? {fixed:JSON.parse(signature)} : null;
       const rank=weights(draft.ranking);
       const sorted=rank&&rank.order!=='native';
-      keep([...presets,{name:label,draft,date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
+      keep([...presets,{name:label,draft:{...draft,smart:null},date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
       rename('');
     }
     function restore(p) {
@@ -590,44 +752,48 @@
     }
     const input=(key,title)=>h('input',{className:'form-control form-control-sm',inputMode:'decimal',
       value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
-      onChange:e=>set({...draft,[key]:e.target.value})});
+      onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
       button((fold?'▸ ':'▾ ')+'Better Tag',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),
       h('strong',{title:t('Sum of indexed video files, inclusive bounds','Somme des fichiers vidéo indexés, bornes incluses')},t('File size','Taille des fichiers')),
-      input('min','Minimum'),input('max','Maximum'),
+      draft.exclusive&&h('span',null,'>'),input('min','Minimum'),input('max','Maximum'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
-        onChange:e=>set({...draft,unit:Number(e.target.value)})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
+          onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage,ranking:draft.ranking})),
+      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
-        value:calendar?'calendar':period||(current?'custom':''),onChange:e=>{
+        value:calendar?'calendar':monthly?'month':period||(current?'custom':''),onChange:e=>{
           const v=e.target.value;
           if(v==='calendar') open(true);
-          else added(v?{days:Number(v)}:null);
+          else added(v==='month'?{month:true}:v?{days:Number(v)}:null);
         }},
         h('option',{value:''},t('Added · Any time','Ajout · Toute période')),
-        current&&!period&&h('option',{value:'custom',disabled:true},matches&&rule.from?
+        h('option',{value:'month'},t('Added this month','Ajoutées ce mois-ci')),
+        current&&!period&&!monthly&&h('option',{value:'custom',disabled:true},matches&&rule.from?
           rule.from+' → '+rule.to:t('Custom date','Date personnalisée')),
         h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
+      button(t('Collections','Collections'),()=>display(!showLibrary),showLibrary,'bt-open-collections'),
+      smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       button(t('Tag weights','Tags pondérés'),()=>draft.ranking?
         submit({...draft,ranking:null}):set({...draft,ranking:initialTags()}),!!draft.ranking,'bt-open-tags'),
       button(t('Storage','Stockage'),()=>submit({...draft,storage:draft.storage?null:defaults}),!!draft.storage,'bt-open-storage'),
       active&&h('span',{className:'bt-status',role:'status'},
         (active.range.tags?(active.range.tags.order!=='native'&&filter.sortBy==='filesize'?
           t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
-        (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
+        (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
         status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
           status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
       button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang'),
+      !fold&&showLibrary&&collectionUI(),
       !fold&&calendar&&h('div',{className:'bt-row bt-calendar'},
         ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
           h('label',{key:label},label,h('input',{type:'date',className:'form-control form-control-sm',value:val,
@@ -637,7 +803,7 @@
       !fold&&h('div',{className:'bt-row bt-quick'},
         ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
         ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
-          button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max}))),
+          button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}))),
         button(t('Reset','Réinitialiser'),()=>{added(null);submit(empty,false,true);}),
         h('div',{className:'bt-save'},
           h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
@@ -650,6 +816,9 @@
       !fold&&draft.ranking&&h(TagEditor,{draft,set,submit,active,t,fr,button}),
       !fold&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
       error&&h('span',{role:'alert'},({
+        collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
+        collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
+        criteria:t('Cannot restore a native filter.','Impossible de restaurer un filtre natif.'),
         duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),
         percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
         zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),
@@ -674,9 +843,12 @@
     const parent=A.useApolloClient();
     const [active,setActive]=R.useState(restoredSize), [status,report]=R.useState({});
     const cache=R.useRef({});
-    const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report):parent,[parent,active]);
+    const tracks=params[0].bp?.data;
+    const index=active?.range.smart?.multi||active?.range.smart?.french?tracks:null;
+    const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report,index):parent,
+      [parent,active,index?.items,index?.pending,index?.cursor,index?.unavailable]);
     const apply=(value,refresh)=>{if(refresh){cache.current.key=null;directory=null;}write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
-    return h(A.ApolloProvider,{client},h(Metrics.Provider,{value:status.cards},h(Inner,{original,params,active,status,apply})));
+    return h(A.ApolloProvider,{client},h(Metrics.Provider,{value:status.cards},h(Inner,{original,params,active,status,apply,tracks})));
   }
   function Inner({original,params,...props}) {
     return decorate(original(...params),props);

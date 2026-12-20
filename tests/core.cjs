@@ -2,6 +2,36 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {size,bounds,select,collect,since}=require('../BetterTag/better-tag.js');
 const {measurements,summarize,storageOptions,defaults}=require('../BetterTag/better-tag.js');
 const {weights,makeScorer,initialTags,tagText}=require('../BetterTag/better-tag.js');
+const {recipes,smartMatch,monthStart,due}=require('../BetterTag/better-tag.js');
+test('collections combine dimensions, tags and indexed tracks without inventing matches',()=>{
+ const row={id:'7',tagIds:[],dimensions:[{width:2160,height:3840}],captions:[]};
+ const flags={uhd:true,multi:true,french:true,untagged:true};
+ assert.equal(smartMatch(row,flags,null),false);
+ const index={items:{7:{audio:[{},{}],subs:['fra']}}};
+ assert.equal(smartMatch(row,flags,index),true);
+ assert.equal(smartMatch({...row,tagIds:['1']},flags,index),false);
+ assert.equal(smartMatch({...row,dimensions:[{width:1920,height:1080}]},flags,index),false);
+ assert.equal(smartMatch({...row,captions:[{language_code:'fr-CA'}]},{french:true},null),true);
+ assert.equal(smartMatch({...row,captions:[{language_code:'en'}]},{french:true},null),false);
+});
+test('collection periods and visible refresh schedule',()=>{
+ assert.equal(monthStart(new Date(2028,1,29)),'2028-02-01');
+ assert.equal(monthStart(new Date(2027,0,1)),'2027-01-01');
+ assert.equal(due(60000,0,1,true,false),true);
+ assert.equal(due(59999,0,1,true,false),false);
+ assert.equal(due(60000,0,1,false,false),false);
+ assert.equal(due(60000,0,1,true,true),false);
+});
+test('seven dynamic collections, strict lower size boundaries',()=>{
+ const items=recipes(en=>en);
+ assert.equal(new Set(items.map(x=>x.id)).size,7);
+ for(const p of items) {
+   const options=storageOptions({...p.draft,smart:p.flags});
+   assert(options.smart);
+   if(p.id==='large') assert.equal(options.lo,10000000001n);
+   if(p.id==='bare') assert.equal(options.lo,2000000001n);
+ }
+});
 const tags=[{id:'a',parents:[{id:'e'}]},{id:'b'},{id:'c'},{id:'d',parents:[{id:'a'}]},{id:'e',parents:[{id:'d'}]}];
 function ranking(ids='abc',other={}) {
  const spec=initialTags();

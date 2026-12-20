@@ -63,6 +63,18 @@ let browser,page;
  db.close();
  browser=await chromium.launch({channel:'msedge',headless:true});
  page=await browser.newPage({viewport:{width:1450,height:900}});
+ // Exercise BetterPlayer's real UI hook with a synthetic MKV index.
+ if(coexist) await page.route('**/graphql',async route=>{
+   const r=route.request();
+   if(r.method()!=='POST'||!r.postData()?.includes('mutation BetterPlayer('))return route.continue();
+   const op=r.postDataJSON().variables.args.op;
+   const data={profile:{legacy:false},settings:{defaults:{}},library:{items:{
+     [find('Red3.mp4')]:{audio:[{language:'en'},{language:'fr'}],subs:[]},
+     [find('Red6.mp4')]:{audio:[{language:'en'}],subs:['fr']}
+   },pending:0,errors:0,cursor:2,total:2}};
+   if(!data[op])return route.continue();
+   await route.fulfill({json:{data:{runPluginOperation:data[op]}}});
+ });
  page.setDefaultTimeout(4500);
  const errors=[];
  page.on('pageerror',e=>{
@@ -315,6 +327,62 @@ let browser,page;
  await page.locator('.bt-score').first().waitFor({state:'detached'});
  await panel.locator('.bt-metrics').waitFor();
  console.log('PASS size-only mode, duplicate rejection and clear without losing storage');
+ await panel.getByText('Réinitialiser').click();
+ await page.goto(url+'/scenes?perPage=24&q=Red');await wait(1200);
+ await panel.locator('.bt-open-collections').click();
+ const collections=panel.locator('.bt-collections');
+ const recipe=id=>collections.locator('[data-recipe="'+id+'"]').click();
+ const title=collections.locator('.bt-collection-name');
+ await title.fill('Red library');await collections.locator('.bt-create').click();
+ await panel.getByText(/· 22 scènes/).waitFor();
+ await recipe('month');await panel.getByText(/· 0 scènes/).waitFor();
+ await recipe('bare');await panel.getByText(/· 0 scènes/).waitFor();
+ await recipe('large');await panel.getByText(/· 0 scènes/).waitFor();
+ await recipe('save');await panel.getByText(/· 0 scènes/).waitFor();
+ if(coexist) {
+   await recipe('multi');await check([{id:find('Red3.mp4')}]);
+   await recipe('french');await check([{id:find('Red6.mp4')}]);
+ }
+ await recipe('week');
+ await panel.getByText(new RegExp('· '+rows.filter(r=>Number(r.id)%2).length+' scènes')).waitFor();
+ await collections.locator('.bt-custom').click();
+ await panel.getByText(/· 22 scènes/).waitFor();
+ await collections.locator('select').selectOption('1');
+ await gql('mutation{sceneCreate(input:{title:"Red newcomer"}){id}}');
+ await page.evaluate(()=>{
+   const now=Date.now.bind(Date);
+   Date.now=()=>now()+65000;
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await panel.getByText(/· 23 scènes/).waitFor();
+ await title.fill('Red updated');await collections.locator('.bt-update').click();
+ await collections.getByText('Red updated',{exact:true}).waitFor();
+ await page.reload();await collections.locator('.bt-custom').waitFor();
+ await panel.getByText(/· 23 scènes/).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await page.setViewportSize({width:1450,height:900});
+ await page.screenshot({path:p.resolve('collections050.png')});
+ page.once('dialog',d=>d.accept());
+ await collections.getByLabel('Supprimer Red updated').click();
+ await collections.locator('.bt-custom').waitFor({state:'detached'});
+ assert.equal((await read()).length,coexist?69:67);
+ await panel.getByText('ForestMix',{exact:true}).click();
+ await panel.locator('.bt-metrics').waitFor();
+ const redMix=swapped.filter(r=>r.files[0]?.basename.startsWith('Red'));
+ assert(redMix.length>0);
+ await page.waitForFunction(n=>document.querySelectorAll('.bt-score').length===n,redMix.length);
+ await title.fill('Storage + score');await collections.locator('.bt-create').click();
+ await collections.locator('.bt-custom').waitFor();
+ await recipe('bare');await panel.getByText(/· 0 scènes/).waitFor();
+ await collections.locator('.bt-custom').click();
+ await page.waitForFunction(n=>document.querySelectorAll('.bt-score').length===n,redMix.length);
+ await panel.locator('.bt-metrics').waitFor();
+ assert.deepEqual((await ids()).sort(),redMix.map(r=>r.id).sort());
+ await collections.locator('.bt-leave').click();
+ await collections.locator('.bt-leave').waitFor({state:'detached'});
+ console.log('PASS smart collection restores search, score and storage together');
+ console.log('PASS all recipes, native search, automatic inclusion of a new scene, update, reload, exit, remove and mobile');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{

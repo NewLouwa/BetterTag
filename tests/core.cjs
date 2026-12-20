@@ -1,6 +1,45 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {size,bounds,select,collect,since}=require('../BetterTag/better-tag.js');
 const {measurements,summarize,storageOptions,defaults}=require('../BetterTag/better-tag.js');
+const {weights,makeScorer,initialTags,tagText}=require('../BetterTag/better-tag.js');
+const tags=[{id:'a',parents:[{id:'e'}]},{id:'b'},{id:'c'},{id:'d',parents:[{id:'a'}]},{id:'e',parents:[{id:'d'}]}];
+function ranking(ids='abc',other={}) {
+ const spec=initialTags();
+ spec.slots.forEach((s,i)=>s.id=ids[i]||'');
+ return weights({...spec,...other});
+}
+test('weights, normalized active slots and exact cutoff',()=>{
+ assert.equal(makeScorer(ranking(),tags)(['a','c']),70);
+ assert.equal(makeScorer(ranking('a'),tags)(['a']),100);
+ assert.equal(makeScorer(ranking('ab'),tags)(['a']),100*60/90);
+ assert.equal(makeScorer(ranking('ab',{threshold:67}),tags)(['a']),null);
+ assert.equal(makeScorer(ranking('abc',{threshold:70}),tags)(['a','c']),70);
+ assert.equal(makeScorer(ranking(),tags)([]),0);
+ assert.equal(tagText('  ÉtÉ '),'ete');
+});
+test('duplicate IDs, missing tags and invalid values are rejected',()=>{
+ assert.equal(ranking(''),null);
+ assert.throws(()=>ranking('aba'),/duplicate/);
+ assert.throws(()=>makeScorer(ranking('z'),tags),/missingTag/);
+ assert.throws(()=>ranking('a',{threshold:101}),/percent/);
+ assert.throws(()=>ranking('a',{slots:[{id:'a',weight:0}]}),/zero/);
+});
+test('cycles terminate, descendants count once, all means every selected slot',()=>{
+ assert.equal(makeScorer(ranking('abc',{descendants:true}),tags)(['a','d','e','d']),60);
+ assert.equal(makeScorer(ranking(),tags)(['d','e']),0);
+ const scorer=makeScorer(ranking('abc',{descendants:true,all:true}),tags);
+ assert.equal(scorer(['e','b']),null);
+ assert.equal(scorer(['e','b','c']),100);
+});
+test('score precedes size and ID, missing size last, native order preserved on request',()=>{
+ const rows=[['3',2n,['a']],['1',2n,['a']],['4',null,['a']],['2',8n,['c']],['5',1n,['a','c']]]
+   .map(([id,bytes,tagIds])=>({id,bytes,tagIds}));
+ const f={sort:'filesize',direction:'DESC'};
+ assert.deepEqual(select(rows,{tags:ranking()},f,tags).ids,[5,1,3,4,2]);
+ assert.deepEqual(select(rows,{tags:ranking(),lo:2n},f,tags).ids,[1,3,2]);
+ assert.deepEqual(select(rows,{tags:ranking('abc',{order:'native'})},f,tags).ids,[2,1,3,5,4]);
+ assert.deepEqual(select(rows,{tags:ranking('abc',{order:'native'})},{sort:'date'},tags).ids,[3,1,4,2,5]);
+});
 const video={id:'1',size:120000000,duration:120,bit_rate:8000000};
 const second={id:'2',size:30000000,duration:60,bit_rate:4000000};
 const sample={id:'1',files:[video,second,video],play_count:0,play_duration:0,resume_time:0,

@@ -51,6 +51,11 @@ let browser,page;
  for(const n of [3,6]) await gql('mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}',
    {i:{id:find('Red'+n+'.mp4'),studio_id:studio.id,performer_ids:[person.id]}});
  await gql('mutation($id:ID!){sceneAddPlay(id:$id){count}}',{id:find('Red3.mp4')});
+ const tag=async(name,aliases=[],parent_ids=[])=>(await gql('mutation($i:TagCreateInput!){tagCreate(input:$i){id}}',{i:{name,aliases,parent_ids}})).tagCreate.id;
+ const a=await tag('Forest',['Sylvan']),b=await tag('Lake'),c=await tag('Sunset'),child=await tag('Pine',[],[a]);
+ await tag('A Sylvan grove');
+ const assigned=rows.map((r,i)=>({id:r.id,tag_ids:[i%2===0?a:i%3===0?child:null,i%4===0?b:null,i%5===0?c:null].filter(Boolean)}));
+ await gql('mutation($i:[SceneUpdateInput!]!){scenesUpdate(input:$i){id}}',{i:assigned});
  // Only the freshly created fixture database is edited. Simulate older additions
  // with newer modification dates to detect accidental sorting by updated_at.
  const db=new (require('node:sqlite').DatabaseSync)(dir('test.sqlite'));
@@ -59,7 +64,18 @@ let browser,page;
  browser=await chromium.launch({channel:'msedge',headless:true});
  page=await browser.newPage({viewport:{width:1450,height:900}});
  page.setDefaultTimeout(4500);
- page.on('pageerror',e=>console.log('JS',e.message.slice(0,180)));
+ const errors=[];
+ page.on('pageerror',e=>{
+   // Reproduced on the same 0.32.1 lab with Better Tag entirely absent.
+   // Keep the diagnostic visible and fail on any other exception.
+   if(e.message==="Cannot read properties of null (reading 'querySelector')" &&
+      e.stack.includes('/assets/ScenePlayer-B-PCsrqw.js:19:113998')){
+     console.warn('Native ScenePlayer navigation warning',e.message);
+     return;
+   }
+   errors.push(e.message);console.log('JS',e.stack.slice(0,700));
+ });
+ page.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),new URL(r.url()).pathname);});
  page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,160))});
  page.on('request',r=>{const b=r.postDataJSON?.bind(r);if(r.url().endsWith('graphql')&&r.method()==='POST'&&/FindScenes|BetterTagSizes/.test(r.postData()))console.log(b().operationName,JSON.stringify(b().variables).slice(0,150))});
  await page.goto(url+'/scenes?perPage=24');await wait(1200);
@@ -146,8 +162,19 @@ let browser,page;
  await check(red.filter(s=>Number(s.id)%2));
  await panel.getByText('▾ Better Tag').click();
  assert.equal(await panel.getByText('Appliquer',{exact:true}).isVisible(),false);
+ const preview=(await gql('mutation($i:GenerateMetadataInput!){metadataGenerate(input:$i)}',
+   {i:{sprites:true,sceneIDs:[(await ids())[0]]}})).metadataGenerate;
+ for(let i=0;i<120;i++){
+   await wait(250);
+   const job=(await gql('{findJob(input:{id:"'+preview+'"}){status}}')).findJob;
+   if(!job||job.status==='FINISHED')break;
+   assert.notEqual(job.status,'FAILED');
+ }
  await page.locator('.scene-card a[href*="/scenes/"]').first().click();
- await page.waitForURL(/scenes\/\d+/);await wait(350);
+ await page.waitForURL(/scenes\/\d+/);
+ // Navigation test only. Stash may defer media loading until Play.
+ await page.locator('.vjs-play-control').first().waitFor({state:'attached',timeout:15000});
+ await wait(2000);
  await page.goBack();await panel.waitFor();
  await panel.getByText('▸ Better Tag').click();
  await check(red.filter(s=>Number(s.id)%2));
@@ -225,7 +252,71 @@ let browser,page;
  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await page.setViewportSize({width:1450,height:900});
  console.log('PASS storage filters, studio and performer, watch history, target, mobile');
+ await panel.getByText('Réinitialiser').click();await wait(300);
+ await page.goto(url+'/scenes?perPage=24');await wait(900);
+ await panel.locator('.bt-open-tags').click();
+ const tags=panel.locator('.bt-tags');
+ const pick=async(i,text)=>{
+   const slot=tags.locator('.bt-slot').nth(i);
+   await slot.locator('input[type=search]').fill(text);
+   await slot.getByRole('option').first().click();
+ };
+ await pick(0,'Sylvan');await pick(1,'Lake');await pick(2,'Sunset');
+ assert.match(await tags.innerText(),/Forest/);
+ const rank=()=>tags.locator('.bt-rank').click();
+ const score=(s,kids=false)=>{
+   const t=assigned.find(x=>x.id===s.id).tag_ids;
+   return (t.includes(a)||kids&&t.includes(child)?60:0)+(t.includes(b)?30:0)+(t.includes(c)?10:0);
+ };
+ const ranked=(kids=false,dir=-1)=>rows.slice().sort((x,y)=>score(y,kids)-score(x,kids)||
+   (!x.files.length?1:!y.files.length?-1:dir*(sum(x)-sum(y)))||x.id-y.id);
+ await rank();
+ await check(ranked().slice(0,24));
+ assert.deepEqual(await page.locator('.bt-score').allTextContents(),ranked().slice(0,24).map(s=>score(s)+' %'));
+ await page.locator('.pagination').first().getByText('2',{exact:true}).click();
+ await check(ranked().slice(24,48));
+ await tags.locator('select').selectOption('ASC');
+ await tags.getByText('Inclure les sous-tags').click();
+ await tags.locator('.bt-threshold').fill('60');await rank();
+ const sub=ranked(true,1).filter(s=>score(s,true)>=60);
+ await check(sub.slice(0,24));
+ await panel.locator('.bt-open-storage').click();
+ await panel.locator('.bt-metrics').waitFor();
+ assert((await metric(0)).includes(sub.length+' scènes'));
+ await check(sub.slice(0,24));
+ await tags.getByText('Exiger tous les tags').click();await rank();
+ await check(sub.filter(s=>score(s,true)===100));
+ await tags.getByText('Exiger tous les tags').click();
+ await tags.locator('.bt-weight').first().fill('10');
+ await tags.locator('.bt-weight').last().fill('60');
+ await tags.locator('.bt-threshold').fill('100');await rank();
+ await check(sub.filter(s=>score(s,true)===100));
+ await tags.locator('.bt-threshold').fill('60');await rank();
+ const swapped=rows.filter(r=>assigned.find(x=>x.id===r.id).tag_ids.includes(c));
+ await page.waitForFunction(n=>document.querySelectorAll('.scene-card').length===n,swapped.length);
+ assert.deepEqual((await ids()).sort(),swapped.map(r=>r.id).sort());
+ await panel.getByPlaceholder('Nom du raccourci').fill('ForestMix');
+ await panel.getByText('☆ Enregistrer').click();
+ await panel.getByText('Réinitialiser').click();await wait(500);
+ await panel.getByText('ForestMix',{exact:true}).click();
+ await page.waitForFunction(n=>document.querySelectorAll('.bt-score').length===n,swapped.length);
+ await page.setViewportSize({width:390,height:844});
+ assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await page.setViewportSize({width:1450,height:900});
+ console.log('PASS weighted tags, alias, child, all, cutoff, two pages, size tie, combined storage, saved weights and mobile');
+ await page.screenshot({path:p.resolve('tags040.png')});
+ await panel.getByText('↓ Taille',{exact:true}).click();
+ await check(swapped.slice().sort((x,y)=>(!x.files.length?1:!y.files.length?-1:sum(y)-sum(x))||x.id-y.id));
+ await tags.locator('.bt-chosen').last().click();
+ await pick(2,'Forest');
+ await rank();
+ await panel.locator('[role=alert]').waitFor();
+ await tags.getByText('Retirer la pondération').click();
+ await page.locator('.bt-score').first().waitFor({state:'detached'});
+ await panel.locator('.bt-metrics').waitFor();
+ console.log('PASS size-only mode, duplicate rejection and clear without losing storage');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
+ assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{
  if(page)await page.screenshot({path:p.resolve('test.png')}).catch(()=>{});
  await browser?.close();server.kill();

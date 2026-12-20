@@ -1,6 +1,6 @@
 name: Better Tag
-description: Filter scenes by size and date, analyze storage and estimate savings. English / Français.
-version: 0.3.0
+description: Rank scenes by weighted tags, filter size and dates, analyze storage and estimate savings. English / Français.
+version: 0.4.0
 ui:
   javascript:
     - better-tag.js

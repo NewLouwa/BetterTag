@@ -1,4 +1,4 @@
-# Better Tag 0.3.0
+# Better Tag 0.4.0
 
 [Français](fr/README.md)
 
@@ -23,6 +23,15 @@ File size is the sum of distinct indexed video files per scene. It can lag behin
 
 Size limits persist across navigation and reloads in the current tab. Clear them before starting an unrelated search. Saved filters, URLs, queues, global operations and external clients do not carry them. During size filtering the duration aggregate is omitted. The browser reads the native query in batches of 500 before pagination and caches one set of sizes for up to 60 seconds. Use Refresh after library changes. Concurrent updates may require a retry. The optional BT_TEST_UI test variable points to a directory of trusted UI plugins for the coexistence fixtures.
 
+## Tag weights
+
+In Scenes, open **Tag weights** and select up to three tags by name or alias. Use the arrow keys and Enter or select a suggestion. The chosen tag is shown under its canonical name. Each tag ID may appear once. Change any weight, set an inclusive minimum score and select **Apply ranking**.
+
+- Weights start at 60, 30 and 10. Weights and threshold accept whole numbers from 0 to 100. At least one chosen weight must be positive. Score = 100 × matched weight / selected weight. With three tags, matching the first and third gives 70%. With only the first two selected, matching the first gives 66.67%. The filter compares the exact score before rounding. A zero threshold keeps nonmatches.
+- **Require all tags** also requires selected tags with zero weight. **Include subtags** follows all descendant levels. A selected tag earns its weight once per scene, even when multiple descendants match. If you select a parent and its child separately, the same child can satisfy both.
+- Relevance sorts by descending score, then file size in your chosen direction, then ascending scene ID. Unknown sizes come last within each tie. The native sort menu shows file size while this ranking is active. **Keep Stash sort** retains the threshold and score badges without score ordering. Use the size arrows for size ordering or **Clear weights** to remove the score filter entirely.
+- Scores use scene tags only. Native filters, size limits and Storage criteria still apply across the full list before pagination. Named shortcuts include tag IDs, names and ranking settings in browser storage. After editing tags, refresh the list. Remove or replace a deleted tag in a saved shortcut.
+
 ## Storage
 
 Open **Storage** in Scenes to analyze the full filtered list. Closing it removes its extra criteria and returns to the lightweight query. The analysis uses Stash metadata and never scans, converts, moves or deletes files. Large lists may take a few seconds. Click Calculate after changing the thresholds. Save a named shortcut to reuse those settings.
@@ -39,4 +48,4 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.3.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.4.0) into a new BetterTag directory inside plugins. Use only one installation method.

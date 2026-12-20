@@ -32,8 +32,48 @@
     if(!(f.duration>0)||size([f])==null) return 0;
     return Math.max(0,Number(f.size)-Math.ceil(f.duration*target*1e6/8));
   }
+  function weights(spec) {
+    if(!spec) return null;
+    const slots=spec.slots.filter(s=>s.id);
+    if(!slots.length) return null;
+    if(slots.length>3||new Set(slots.map(s=>s.id)).size!==slots.length) throw Error('duplicate');
+    const integer=n=>/^\d{1,3}$/.test(String(n))&&Number(n)<=100;
+    if(!integer(spec.threshold)||slots.some(s=>!integer(s.weight))) throw Error('percent');
+    const total=slots.reduce((n,s)=>n+Number(s.weight),0);
+    if(!total) throw Error('zero');
+    return {...spec,slots,total};
+  }
+  function makeScorer(spec,tags) {
+    const children=new Map(tags.map(t=>[t.id,[]]));
+    if(spec.descendants) for(const t of tags) {
+      for(const p of t.parents||[]) children.get(p.id)?.push(t.id);
+    }
+    const rules=spec.slots.map(slot=>{
+      if(!children.has(slot.id)) throw Error('missingTag');
+      const ids=new Set([slot.id]);
+      for(const id of ids) for(const child of children.get(id)||[]) ids.add(child);
+      return {ids,weight:Number(slot.weight)};
+    });
+    return ids=>{
+      let points=0,hits=0;
+      for(const rule of rules) if(ids.some(id=>rule.ids.has(id))) {
+        points+=rule.weight;
+        hits++;
+      }
+      if((spec.all&&hits!==rules.length)||points*100<Number(spec.threshold)*spec.total) return null;
+      return points*100/spec.total;
+    };
+  }
+  function initialTags() {
+    return {slots:[60,30,10].map(n=>({id:'',name:'',weight:String(n)})),
+      threshold:'0',all:false,descendants:false,order:'DESC'};
+  }
+  function tagText(value) {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  }
   function storageOptions(draft) {
-    const range=bounds(draft);
+    const tags=weights(draft.ranking);
+    const range=tags?{lo:null,hi:null,...bounds(draft),tags}:bounds(draft);
     if (!draft.storage) return range;
     const raw=draft.storage;
     function decimal(key) {
@@ -110,17 +150,35 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options},filter) {
-    const result=rows.filter(r=>((lo==null&&hi==null&&options)||
-      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options)));
+  function select(rows,{lo,hi,options,tags},filter,catalog=[]) {
+    const score=tags&&makeScorer(tags,catalog);
+    const scores=new Map();
+    const result=rows.filter(r=>{
+      if(score) {
+        const value=score(r.tagIds);
+        if(value==null) return false;
+        scores.set(r.id,value);
+      }
+      return ((lo==null&&hi==null&&(options||tags))||
+      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options));
+    });
     if (filter.sort==='filesize') {
       const sign=filter.direction==='DESC' ? -1 : 1;
-      result.sort((a,b)=>a.bytes==null&&b.bytes!=null?1:b.bytes==null&&a.bytes!=null?-1:a.bytes===b.bytes ? Number(a.id)-Number(b.id) : a.bytes>b.bytes ? sign : -sign);
+      result.sort((a,b)=>{
+        if(score&&tags.order!=='native') {
+          const difference=scores.get(b.id)-scores.get(a.id);
+          if(difference) return difference;
+        }
+        if(a.bytes===b.bytes) return Number(a.id)-Number(b.id);
+        if(a.bytes==null||b.bytes==null) return a.bytes==null?1:-1;
+        return a.bytes>b.bytes?sign:-sign;
+      });
     }
     const per=filter.per_page??25, start=((filter.page||1)-1)*per;
     const page=per<0?result:result.slice(start,start+per);
-    const cards=options?Object.fromEntries(page.map(r=>[r.id,{minute:r.minute,rate:r.rate,
-      saving:r.files.reduce((sum,f)=>sum+estimatedSaving(f,options.target),0)}])):null;
+    const cards=options||score?Object.fromEntries(page.map(r=>[r.id,{
+      score:scores.get(r.id),minute:r.minute,rate:r.rate,
+      saving:options?r.files.reduce((sum,f)=>sum+estimatedSaving(f,options.target),0):null}])):null;
     return {cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
       ids:page.map(r=>Number(r.id)),
       stats:options?summarize(result,options.target):null,
@@ -136,7 +194,9 @@
       for (const scene of batch.scenes) {
         if (seen.has(scene.id)) throw Error('changed');
         seen.add(scene.id);
-        rows.push('play_count' in scene?measurements(scene):{id:scene.id,bytes:size(scene.files)});
+        const row='play_count' in scene?measurements(scene):{id:scene.id,bytes:size(scene.files)};
+        if(scene.tags) row.tagIds=scene.tags.map(t=>t.id);
+        rows.push(row);
       }
       progress(rows.length,count);
       if (rows.length===count) return rows;
@@ -170,17 +230,41 @@
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
   }
   if (typeof window==='undefined') {
-    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults};
+    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
   // Giffy recognizes the native operation name when excluding silent WebM.
-  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType){
-    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size}}}
+  const directoryQuery=A.gql`query BetterTagDirectory($filter:FindFilterType){
+    findTags(filter:$filter){count tags{id name aliases parents{id}}}
   }`;
-  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType){
+  let directory=null;
+  function tagDirectory(client,force=false) {
+    if(!force&&directory&&Date.now()-directory.time<60000) return directory.promise;
+    const promise=(async()=>{
+      const tags=[],seen=new Set();
+      for(let page=1;;page++) {
+        const {data}=await client.query({query:directoryQuery,fetchPolicy:'no-cache',
+          variables:{filter:{sort:'id',direction:'ASC',per_page:500,page}}});
+        const batch=data.findTags;
+        for(const tag of batch.tags) {
+          if(seen.has(tag.id)) throw Error('changed');
+          tags.push(tag);seen.add(tag.id);
+        }
+        if(tags.length===batch.count) return tags;
+        if(!batch.tags.length||tags.length>batch.count) throw Error('changed');
+      }
+    })();
+    directory={promise,time:Date.now()};
+    promise.catch(()=>{if(directory?.promise===promise) directory=null;});
+    return promise;
+  }
+  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!){
+    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size} tags @include(if:$withTags){id}}}
+  }`;
+  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{
-      id play_count play_duration resume_time files{id size duration bit_rate}
+      id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate}
       studio{id name} performers{id name}
     }}
   }`;
@@ -195,16 +279,19 @@
         const {filter,scene_filter}=op.variables;
         const base={...filter,per_page:500,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
-        const key=JSON.stringify([base,scene_filter,!!range.options]);
+        const withTags=!!range.tags;
+        const catalog=withTags?await tagDirectory(parent):[];
+        signal.throwIfAborted();
+        const key=JSON.stringify([base,scene_filter,!!range.options,withTags]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-            return (await query(range.options?detailed:minimal,{scene_filter,filter:{...base,page}})).data.findScenes;
+            return (await query(range.options?detailed:minimal,{withTags,scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter);
+        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter,catalog);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -223,7 +310,7 @@
       }).then(result=>{
         if (!signal.aborted) {observer.next(result);observer.complete();}
       }).catch(err=>{
-        if (!signal.aborted) {cache.key=null;report({failed:true});observer.error(err);}
+        if (!signal.aborted) {cache.key=null;report({failed:true,missingTag:err.message==='missingTag'});observer.error(err);}
       });
       return ()=>controller.abort();
     }));
@@ -302,6 +389,106 @@
             h('span',null,g.name||missing),h('small',null,g.count+' · '+format(g.bytes))))),
         groups.length>limit&&button(t('Show more','Afficher plus'),()=>show(limit+12))));
   }
+  function TagSlot({slot,index,t,tags,update,share}) {
+    const [query,search]=R.useState('');
+    const [open,toggle]=R.useState(false);
+    const [cursor,focus]=R.useState(0);
+    const text=tagText(query);
+    const found=R.useMemo(()=>{
+      if(!text) return tags.slice(0,12);
+      function priority(t) {
+        if(t.terms[0]===text) return 0;
+        if(t.terms.includes(text)) return 1;
+        return t.terms.some(word=>word.startsWith(text))?2:3;
+      }
+      return tags.filter(tag=>tag.terms.some(word=>word.includes(text)))
+        .sort((a,b)=>priority(a)-priority(b)).slice(0,12);
+    },[text,tags]);
+    R.useEffect(()=>{
+      if(open) document.getElementById('bt-choice-'+index+'-'+cursor)?.scrollIntoView({block:'nearest'});
+    },[cursor,index,open]);
+    const selected=tags.find(tag=>tag.id===slot.id);
+    function choose(tag) {
+      update({id:tag?.id||'',name:tag?.name||''});
+      search('');toggle(false);focus(0);
+    }
+    function key(e) {
+      if(e.key==='Escape') {toggle(false);return;}
+      if(!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Enter') {if(found[cursor]) choose(found[cursor]);return;}
+      toggle(true);focus(Math.max(0,Math.min(found.length-1,cursor+(e.key==='ArrowDown'?1:-1))));
+    }
+    return h('div',{className:'bt-slot'},
+      h('strong',null,index+1),
+      h('div',{className:'bt-picker'},
+        slot.id?h('button',{type:'button',className:'btn btn-secondary btn-sm bt-chosen',
+          title:t('Remove tag','Retirer le tag'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
+        h('input',{className:'form-control form-control-sm',type:'search',autoComplete:'off',value:query,
+          'aria-label':'Tag '+(index+1),placeholder:t('Tag or alias','Tag ou alias'),role:'combobox',
+          'aria-expanded':open,'aria-controls':'bt-results-'+index,
+          'aria-activedescendant':open&&found[cursor]?'bt-choice-'+index+'-'+cursor:undefined,
+          onFocus:()=>toggle(true),onClick:()=>toggle(true),onBlur:()=>toggle(false),onKeyDown:key,
+          onChange:e=>{search(e.target.value);focus(0);toggle(true);}}),
+        open&&!slot.id&&h('div',{className:'bt-results',role:'listbox',id:'bt-results-'+index},
+          !found.length&&h('small',null,t('No match','Aucun résultat')),
+          ...found.map((tag,i)=>h('button',{key:tag.id,type:'button',role:'option','aria-selected':i===cursor,
+            id:'bt-choice-'+index+'-'+i,tabIndex:-1,
+            onMouseDown:e=>e.preventDefault(),onClick:()=>choose(tag)},tag.name,
+            text&&!tagText(tag.name).includes(text)&&h('small',null,' · '+tag.aliases.find(a=>tagText(a).includes(text))))))),
+      h('input',{className:'form-control form-control-sm bt-weight',type:'text',inputMode:'numeric',
+        'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,value:slot.weight,
+        onChange:e=>update({weight:e.target.value})}),
+      h('small',null,share+' %'));
+  }
+  function TagEditor({draft,set,submit,active,t,fr,button}) {
+    const client=A.useApolloClient();
+    const [tags,loaded]=R.useState(null);
+    const [retry,reload]=R.useState(0);
+    R.useEffect(()=>{
+      let live=true;
+      tagDirectory(client,retry>0).then(data=>{
+        if(live) loaded(data.map(x=>({...x,terms:[x.name,...(x.aliases||[])].map(tagText)}))
+          .sort((a,b)=>a.name.localeCompare(b.name)));
+      }).catch(()=>{if(live) loaded(false);});
+      return ()=>{live=false;};
+    },[client,retry]);
+    const spec=draft.ranking;
+    const edit=values=>set({...draft,ranking:{...spec,...values}});
+    const total=spec.slots.reduce((n,s)=>s.id?n+Number(s.weight):n,0);
+    const changed=JSON.stringify(active?.draft?.ranking)!==JSON.stringify(spec);
+    const selected=spec.slots.some(s=>s.id);
+    const missing=tags&&spec.slots.some(s=>s.id&&!tags.some(x=>x.id===s.id));
+    const option=(field,label)=>h('label',null,h('input',{type:'checkbox',checked:spec[field],
+      onChange:()=>edit({[field]:!spec[field]})}),label);
+    return h('section',{className:'bt-tags'},
+      h('div',{className:'bt-row'},
+        h('strong',null,t('Tag weights','Pondération des tags')),
+        h('small',null,t('Choose up to three tags. Shares use only selected weights.',
+          'Choisis jusqu’à trois tags. Les pourcentages tiennent compte des poids sélectionnés.')),
+        tags===false&&button(t('Retry','Réessayer'),()=>reload(retry+1)),
+        tags===null&&h('span',null,'…')),
+      tags&&h('div',{className:'bt-slots'},spec.slots.map((slot,index)=>
+        h(TagSlot,{key:index,index,slot,t,tags,share:slot.id&&total?
+          (100*Number(slot.weight)/total).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
+          update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})}))),
+      missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),
+      h('div',{className:'bt-row'},
+        h('label',null,t('Minimum score','Score minimum'),
+          h('input',{type:'text',className:'form-control form-control-sm bt-threshold',inputMode:'numeric',
+            value:spec.threshold,maxLength:3,onChange:e=>edit({threshold:e.target.value})}),'%'),
+        option('all',t('Require all tags','Exiger tous les tags')),
+        option('descendants',t('Include subtags','Inclure les sous-tags')),
+        h('select',{className:'form-control form-control-sm','aria-label':t('Ranking','Classement'),
+          value:spec.order,onChange:e=>edit({order:e.target.value})},
+          h('option',{value:'DESC'},t('Relevance → size ↓','Pertinence → taille ↓')),
+          h('option',{value:'ASC'},t('Relevance → size ↑','Pertinence → taille ↑')),
+          h('option',{value:'native'},t('Keep Stash sort','Garder le tri Stash'))),
+        h('button',{type:'button',disabled:!!missing||!selected||!tags,className:'btn btn-sm btn-primary bt-rank',
+          onClick:()=>submit(draft)},t('Apply ranking','Appliquer le classement')),
+        button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
+        selected&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
+  }
   function Panel({toolbar,active,status,apply}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
@@ -313,12 +500,20 @@
       try {range=storageOptions(value);} catch(e) {warn(e.message);return;}
       warn(''); set(value);
       listSelect.onSelectNone();
-      if (!skipPage && filter.currentPage!==1) setFilter(filter.changePage(1));
+      if (!skipPage&&range?.tags&&range.tags.order!=='native') {
+        const next=filter.setSortBy('filesize');
+        next.sortDirection=range.tags.order;
+        setFilter(next);
+      } else if (!skipPage && filter.currentPage!==1) setFilter(filter.changePage(1));
       apply(range?{draft:value,range}:null,refresh);
     }
     function sort(direction,field='filesize') {
       const next=filter.setSortBy(field);
       next.sortDirection=direction;
+      if(active?.range.tags) {
+        const value={...active.draft,ranking:{...active.draft.ranking,order:'native'}};
+        submit(value,false,true);
+      }
       setFilter(next);
     }
     const current=filter.criteriaFor('created_at')[0];
@@ -372,7 +567,9 @@
       const label=name.trim();
       if(!label || presets.some(p=>p.name===label)) return warn('name');
       const date=matches ? rule : current ? {fixed:JSON.parse(signature)} : null;
-      keep([...presets,{name:label,draft,date,sort:filter.sortBy,direction:filter.sortDirection}]);
+      const rank=weights(draft.ranking);
+      const sorted=rank&&rank.order!=='native';
+      keep([...presets,{name:label,draft,date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
       rename('');
     }
     function restore(p) {
@@ -404,7 +601,7 @@
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
         onChange:e=>set({...draft,unit:Number(e.target.value)})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage})),
+      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage,ranking:draft.ranking})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -419,10 +616,14 @@
         h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
+      button(t('Tag weights','Tags pondérés'),()=>draft.ranking?
+        submit({...draft,ranking:null}):set({...draft,ranking:initialTags()}),!!draft.ranking,'bt-open-tags'),
       button(t('Storage','Stockage'),()=>submit({...draft,storage:draft.storage?null:defaults}),!!draft.storage,'bt-open-storage'),
       active&&h('span',{className:'bt-status',role:'status'},
+        (active.range.tags?(active.range.tags.order!=='native'&&filter.sortBy==='filesize'?
+          t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
         (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
-        status.failed?t('Load failed','Échec du chargement'):status.count!=null?
+        status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
           status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
@@ -446,8 +647,12 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
+      !fold&&draft.ranking&&h(TagEditor,{draft,set,submit,active,t,fr,button}),
       !fold&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
       error&&h('span',{role:'alert'},({
+        duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),
+        percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
+        zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),
         target:t('Choose a target bitrate above zero.','Choisir un débit cible supérieur à zéro.'),
         range:t('Minimum exceeds maximum.','Le minimum dépasse le maximum.'),
         dates:t('Choose a valid start and end date.','Vérifier les deux dates et leur ordre.'),
@@ -470,7 +675,7 @@
     const [active,setActive]=R.useState(restoredSize), [status,report]=R.useState({});
     const cache=R.useRef({});
     const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report):parent,[parent,active]);
-    const apply=(value,refresh)=>{if(refresh) cache.current.key=null;write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
+    const apply=(value,refresh)=>{if(refresh){cache.current.key=null;directory=null;}write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
     return h(A.ApolloProvider,{client},h(Metrics.Provider,{value:status.cards},h(Inner,{original,params,active,status,apply})));
   }
   function Inner({original,params,...props}) {
@@ -481,7 +686,7 @@
   const Metrics=R.createContext(null);
   function CardMetrics({id}) {
     const item=R.useContext(Metrics)?.[id];
-    if(!item) return null;
+    if(item?.saving==null) return null;
     const fr=localStorage.getItem('betterTag.lang')==='fr';
     const fmt=n=>n==null?'—':n.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2});
     const saving=item.saving>=1e9?fmt(item.saving/1e9)+(fr?' Go':' GB'):fmt(item.saving/1e6)+(fr?' Mo':' MB');
@@ -511,6 +716,12 @@
     },[client,key]);
     return h(Dates.Provider,{value:dates},children);
   }
+  function MatchBadge({id}) {
+    const score=R.useContext(Metrics)?.[id]?.score;
+    if(score==null) return null;
+    const fr=localStorage.getItem('betterTag.lang')==='fr';
+    return h('span',{className:'bt-score'},score.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' %');
+  }
   function AddedBadge({id}) {
     const stamp=R.useContext(Dates)[id];
     if(!stamp) return null;
@@ -526,7 +737,7 @@
     const result=args.pop();
     if (!/^\/scenes\/?$/.test(location.pathname)) return result;
     const bytes=size(args[0].scene.files);
-    const badge=h(AddedBadge,{id:args[0].scene.id});
+    const badge=h(R.Fragment,null,h(AddedBadge,{id:args[0].scene.id}),h(MatchBadge,{id:args[0].scene.id}));
     if (bytes==null) return h(R.Fragment,null,result,badge);
     const fr=localStorage.getItem('betterTag.lang')==='fr',gb=bytes>=1000000000n;
     const label=(Number(bytes)/(gb?1e9:1e6)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:3});

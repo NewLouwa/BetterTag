@@ -6,6 +6,18 @@
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
 .bt-size .bt-status { font-size:.85rem }
 .bt-size button { white-space:nowrap }
+.bt-tags { width:100%; min-width:0; font-size:.9rem }
+.bt-tags label,.bt-slot { display:flex; gap:.4rem; align-items:center; margin:0; min-width:0 }
+.bt-slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.9rem; margin:.6rem 0 }
+.bt-slot small { min-width:3.8rem; text-align:right }
+.bt-size .bt-tags input.bt-weight,.bt-size .bt-tags input.bt-threshold { width:4rem }
+.bt-picker { position:relative; min-width:0; flex:1 }
+.bt-size .bt-picker input.form-control,.bt-chosen { width:100%; overflow:hidden; text-overflow:ellipsis; text-align:left }
+.bt-results { position:absolute; z-index:100; top:100%; left:0; min-width:100%; width:min(16rem,65vw); max-height:14rem; overflow:auto; background:var(--dark,#243340); color:white; box-shadow:0 .4rem 1rem #0006 }
+.bt-results button { display:block; text-align:left; border:0; background:none; color:inherit; padding:.35rem .55rem; width:100%; overflow:hidden; text-overflow:ellipsis }
+.bt-results button:hover,.bt-results button[aria-selected=true] { background:var(--primary,#147bb8); color:white }
+.bt-tags .bt-row { margin:.35rem 0 }
+.bt-score { position:absolute; top:2.1rem; left:.5rem; padding:.12rem .4rem; color:white; background:#115f55; font-size:.8rem; font-weight:600; border-radius:.25rem; pointer-events:none }
 .bt-storage { width:100%; min-width:0; font-size:.9rem }
 .bt-card-metrics { display:block; font-size:.8rem; padding:.2rem .5rem; font-variant-numeric:tabular-nums }
 .bt-storage label { display:flex; align-items:center; gap:.3rem; margin:0 }

@@ -30,3 +30,19 @@ test('calendar days include today',()=>{
   assert.equal(since(7,new Date(2026,0,2)),'2025-12-27');
   assert.equal(since(1,new Date(2026,0,2)),'2026-01-02');
 });
+test('fixed dates include the full final day at month and year boundaries',()=>{
+  const {dateInput}=require('../BetterTag/better-tag.js');
+  assert.deepEqual(dateInput({from:'2024-02-28',to:'2024-02-29'}),
+    {modifier:'BETWEEN',value:'2024-02-28',value2:'2024-03-01'});
+  assert.equal(dateInput({from:'2026-12-31',to:'2026-12-31'}).value2,'2027-01-01');
+});
+test('a rolling shortcut is recalculated each day',()=>{
+  const {dateInput}=require('../BetterTag/better-tag.js');
+  const RealDate=Date;
+  try {
+    for(const day of [15,16]){
+      global.Date=class extends RealDate {constructor(...args){super(...(args.length?args:[2026,5,day,12]));}};
+      assert.equal(dateInput({days:7}).value,'2026-06-'+String(day-6).padStart(2,'0'));
+    }
+  } finally {global.Date=RealDate;}
+});

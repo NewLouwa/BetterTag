@@ -6,4 +6,19 @@
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
 .bt-size .bt-status { font-size:.85rem }
 .bt-size button { white-space:nowrap }
+.bt-size .bt-toggle { font-weight:600; background:transparent; border:0; color:inherit }
+.bt-fold > :not(.bt-toggle):not(span) { display:none }
+.bt-row { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; width:100%; border-top:1px solid rgba(140,155,168,.25); padding-top:.45rem }
+.bt-calendar label, .bt-save { display:flex; align-items:center; gap:.4rem; margin:0 }
+.bt-size .bt-row input.form-control { width:10rem }
+.bt-save { margin-left:auto }
+.bt-quick .btn-group { max-width:100% }
+.bt-quick .btn-group button:first-child { overflow:hidden; text-overflow:ellipsis }
+.bt-added { position:absolute; left:.5rem; top:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.75rem; pointer-events:none }
+@media(max-width:600px) {
+ .bt-size { gap:.25rem; padding:.3rem }
+ .bt-size input.form-control { width:6rem }
+ .bt-save { margin:0; flex-wrap:wrap }
+ .bt-added { font-size:.68rem }
+}
 .bt-file { position:absolute; left:.5rem; bottom:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.78rem; pointer-events:none }

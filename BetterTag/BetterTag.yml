@@ -1,0 +1,8 @@
+name: Better Tag
+description: Filter the Scenes list by combined video file size. English / Français.
+version: 0.1.1
+ui:
+  javascript:
+    - better-tag.js
+  css:
+    - better-tag.css

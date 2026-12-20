@@ -1,0 +1,9 @@
+.bt-size { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; margin:.4rem 0 .65rem; padding:.45rem .65rem; border:1px solid rgba(140,155,168,.35); border-radius:.35rem }
+.bt-size input.form-control { width:7rem }
+.bt-size select.form-control { width:auto }
+.bt-size strong { font-size:.9rem; margin-right:.25rem }
+.bt-size .bt-lang { margin-left:auto }
+.bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
+.bt-size .bt-status { font-size:.85rem }
+.bt-size button { white-space:nowrap }
+.bt-file { position:absolute; left:.5rem; bottom:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.78rem; pointer-events:none }

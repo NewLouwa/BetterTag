@@ -1,4 +1,4 @@
-# Better Tag 0.2.0
+# Better Tag 0.3.0
 
 [English](../README.md)
 
@@ -24,10 +24,20 @@ La taille additionne les fichiers vidéo distincts indexés pour chaque scène. 
 
 Les bornes s’appliquent uniquement à la liste ouverte. Elles sont conservées dans l’onglet pendant la navigation et après actualisation. Elles ne sont pas transmises aux filtres sauvegardés, URL, files de lecture, opérations globales ou clients externes. Le cumul de durée est masqué quand une borne est active. Le navigateur charge les tailles par lots de 500 avant pagination et les garde en mémoire jusqu’à 60 secondes. Utiliser Actualiser après une modification de la bibliothèque. Des changements simultanés peuvent nécessiter un nouvel essai. La variable facultative BT_TEST_UI désigne un dossier d’interfaces de plugins de confiance pour les essais de coexistence.
 
+## Stockage
+
+Ouvrir **Stockage** dans Scènes pour analyser tous les résultats filtrés. Fermer ce panneau retire les critères supplémentaires et rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
+
+- Les filtres portent sur le poids en Mo par minute et le débit total du fichier en Mb/s. Pour une scène multifichier, les tailles et les durées sont additionnées. Le débit est pondéré par la durée. Une mesure manquante exclut une scène seulement si le filtre en a besoin.
+- Jamais regardées demande un compteur de lectures à zéro et aucune durée de lecture ou position de reprise positive dans Stash. Les lecteurs externes peuvent ne pas signaler les lectures. Le raccourci des vidéos lourdes fixe un minimum modifiable de 5 Go.
+- Le total compte une fois chaque identifiant de fichier de taille connue. La moyenne porte sur les scènes de taille entièrement connue. Le cumul des scènes jamais regardées déduplique leurs fichiers. Un même fichier peut appartenir à plusieurs groupes. Leurs totaux peuvent donc se recouper. Cliquer sur un studio ou un interprète limite la liste à ce groupe. Le bouton × retire cette restriction.
+- Indiquer un débit cible total, audio compris (5 Mb/s par défaut). Pour chaque fichier, la taille projetée vaut la durée en secondes multipliée par le débit cible en bits/s et divisée par huit. Seules les économies positives sont additionnées, avec une taille connue et une durée positive. Gain positif uniquement retient les scènes dont un fichier au moins pourrait réduire son poids. Le résultat reste une simulation, sans garantie sur la qualité ni le gain réel.
+- Les détails de la grille présentent les mesures par scène. Les tailles indexées peuvent différer de l’espace alloué sur disque, notamment en présence de liens physiques. Les raccourcis enregistrés dans ce navigateur peuvent contenir le nom du groupe choisi.
+
 ## Tests
 
 Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 et @ffprobe-installer/win32-x64. Définir STASH_EXE avec le chemin de l’exécutable Stash et lancer `node tests/lab.cjs` depuis un espace de travail temporaire où les dépendances sont accessibles. Chaque essai crée son propre dossier, une base de test, des vidéos synthétiques et des journaux. Seule la base de test est modifiée. Le serveur temporaire est arrêté à la fin.
 
 ## Installation depuis le catalogue
 
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.2.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.3.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.

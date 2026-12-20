@@ -1,4 +1,4 @@
-# Better Tag 0.2.0
+# Better Tag 0.3.0
 
 [Français](fr/README.md)
 
@@ -23,10 +23,20 @@ File size is the sum of distinct indexed video files per scene. It can lag behin
 
 Size limits persist across navigation and reloads in the current tab. Clear them before starting an unrelated search. Saved filters, URLs, queues, global operations and external clients do not carry them. During size filtering the duration aggregate is omitted. The browser reads the native query in batches of 500 before pagination and caches one set of sizes for up to 60 seconds. Use Refresh after library changes. Concurrent updates may require a retry. The optional BT_TEST_UI test variable points to a directory of trusted UI plugins for the coexistence fixtures.
 
+## Storage
+
+Open **Storage** in Scenes to analyze the full filtered list. Closing it removes its extra criteria and returns to the lightweight query. The analysis uses Stash metadata and never scans, converts, moves or deletes files. Large lists may take a few seconds. Click Calculate after changing the thresholds. Save a named shortcut to reuse those settings.
+
+- Filter by decimal MB per minute and total file bitrate in Mb/s. For a multi-file scene, sizes and durations are summed. File bitrates are weighted by duration. A missing measurement excludes a scene only when that measurement is required.
+- Never played requires a zero play count and no positive resume time or play duration in Stash. External players may not report activity. The large unplayed shortcut sets the minimum to 5 GB. You can change it.
+- The total counts each known file ID once. The mean uses complete scene sizes. The never-played total counts distinct files linked to unplayed scenes. A file can be associated with more than one scene or performer. Group totals overlap. Select a studio or performer to narrow the results, then remove the group with ×.
+- Enter a total target bitrate including audio (default 5 Mb/s). Estimated saving per file is the positive difference between its size and its duration in seconds multiplied by the target in bits/s divided by eight. Only known sizes and positive durations qualify. Positive savings only retains scenes with at least one qualifying file that would shrink. The result is a scenario, not a measured encoding outcome or a quality recommendation.
+- The grid details show per-scene measurements. Results use indexed file lengths. Actual filesystem allocation, hard links and encoder overhead can differ. Saved shortcuts are local to this browser and may include a selected group name.
+
 ## Tests
 
 Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 and @ffprobe-installer/win32-x64. Set STASH_EXE to a local Stash executable and run `node tests/lab.cjs` from a writable scratch directory with the test dependencies available. Each run creates a new lab folder with its own database, synthetic videos and logs. The test modifies only that fixture database and stops its own server.
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.2.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.3.0) into a new BetterTag directory inside plugins. Use only one installation method.

@@ -27,16 +27,104 @@
     }
     return bytes;
   }
-  function select(rows,{lo,hi},filter) {
-    const result=rows.filter(r=>r.bytes!=null && (lo==null || r.bytes>=lo) && (hi==null || r.bytes<=hi));
+  const defaults={minuteMin:'',minuteMax:'',rateMin:'',rateMax:'',target:'5',unseen:false,gains:false,group:null};
+  function estimatedSaving(f,target) {
+    if(!(f.duration>0)||size([f])==null) return 0;
+    return Math.max(0,Number(f.size)-Math.ceil(f.duration*target*1e6/8));
+  }
+  function storageOptions(draft) {
+    const range=bounds(draft);
+    if (!draft.storage) return range;
+    const raw=draft.storage;
+    function decimal(key) {
+      const str=raw[key].trim().replace(',','.');
+      if (!str) return null;
+      if (!/^\d{1,12}(\.\d{1,9})?$/.test(str)) throw Error('number');
+      return Number(str);
+    }
+    const options={...raw};
+    for(const field of ['minute','rate']) {
+      const lo=decimal(field+'Min'),hi=decimal(field+'Max');
+      if(lo!=null && hi!=null && lo>hi) throw Error('range');
+      options[field]=[lo,hi];
+    }
+    options.target=decimal('target');
+    if(!(options.target>0)) throw Error('target');
+    return {...(range||{lo:null,hi:null}),options};
+  }
+  function measurements(scene) {
+    const files=[...new Map((scene.files||[]).map(f=>[f.id,f])).values()];
+    const seconds=files.reduce((n,f)=>n+f.duration,0);
+    const valid=files.length>0&&files.every(f=>Number.isFinite(f.duration)&&f.duration>0);
+    const bytes=size(files);
+    const minute=valid&&bytes!=null?Number(bytes)*60/seconds/1e6:null;
+    const rate=valid&&files.every(f=>f.bit_rate>0)?
+      files.reduce((n,f)=>n+f.bit_rate*f.duration,0)/seconds/1e6:null;
+    const unseen=scene.play_count===0 && !(scene.play_duration>0) && !(scene.resume_time>0);
+    return {id:scene.id,files,bytes,minute,rate,unseen,studio:scene.studio,performers:scene.performers||[]};
+  }
+  function storageMatch(row,o) {
+    const within=(value,[lo,hi])=>(lo==null&&hi==null)||
+      (value!=null&&(lo==null||value>=lo)&&(hi==null||value<=hi));
+    const g=o.group;
+    return (!o.unseen||row.unseen)&&(!o.gains||row.files.some(f=>estimatedSaving(f,o.target)>0))&&
+      within(row.minute,o.minute)&&within(row.rate,o.rate)&&
+      (!g||(g.type==='studio'? (row.studio?.id||'none')===g.id:
+        g.id==='none'?!row.performers.length:row.performers.some(p=>p.id===g.id)));
+  }
+  // A shared file counts once overall and once per associated group.
+  function summarize(rows,target) {
+    const studios=new Map(),people=new Map(),files=new Map(),unplayed=new Set();
+    let unseen=0,known=0,sceneSum=0,missing=0,saving=0,eligible=0;
+    function group(map,item,row) {
+      const id=item?.id||'none';
+      if(!map.has(id)) map.set(id,{id,name:item?.name,count:0,bytes:0,seen:new Set()});
+      const entry=map.get(id);
+      entry.count++;
+      for(const file of row.files) if(!entry.seen.has(file.id)&&size([file])!=null) {
+        entry.bytes+=Number(file.size);entry.seen.add(file.id);
+      }
+    }
+    for(const row of rows) {
+      if(row.unseen) unseen++;
+      if(row.bytes!=null){sceneSum+=Number(row.bytes);known++;}
+      group(studios,row.studio,row);
+      if(!row.performers.length) group(people,null,row);
+      for(const p of row.performers) group(people,p,row);
+      for(const f of row.files) {
+        if(size([f])==null) continue;
+        files.set(f.id,f);
+        if(row.unseen) unplayed.add(f.id);
+      }
+    }
+    let total=0,unseenBytes=0;
+    for(const f of files.values()) {
+      const bytes=Number(f.size);
+      total+=bytes;
+      if(unplayed.has(f.id)) unseenBytes+=bytes;
+      if(!(f.duration>0)){missing++;continue;}
+      const diff=estimatedSaving(f,target);
+      if(diff>0){eligible++;saving+=diff;}
+    }
+    const rank=map=>[...map.values()].map(({seen,...item})=>item).sort((a,b)=>b.bytes-a.bytes||b.count-a.count);
+    return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
+      unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
+  }
+  function select(rows,{lo,hi,options},filter) {
+    const result=rows.filter(r=>((lo==null&&hi==null&&options)||
+      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options)));
     if (filter.sort==='filesize') {
       const sign=filter.direction==='DESC' ? -1 : 1;
-      result.sort((a,b)=>a.bytes===b.bytes ? Number(a.id)-Number(b.id) : a.bytes>b.bytes ? sign : -sign);
+      result.sort((a,b)=>a.bytes==null&&b.bytes!=null?1:b.bytes==null&&a.bytes!=null?-1:a.bytes===b.bytes ? Number(a.id)-Number(b.id) : a.bytes>b.bytes ? sign : -sign);
     }
     const per=filter.per_page??25, start=((filter.page||1)-1)*per;
-    return {count:result.length,filesize:Number(result.reduce((sum,r)=>sum+r.bytes,0n)),
-      ids:(per<0?result:result.slice(start,start+per)).map(r=>Number(r.id)),
-      unknown:rows.filter(r=>r.bytes==null).length};
+    const page=per<0?result:result.slice(start,start+per);
+    const cards=options?Object.fromEntries(page.map(r=>[r.id,{minute:r.minute,rate:r.rate,
+      saving:r.files.reduce((sum,f)=>sum+estimatedSaving(f,options.target),0)}])):null;
+    return {cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
+      ids:page.map(r=>Number(r.id)),
+      stats:options?summarize(result,options.target):null,
+      unknown:rows.filter(r=>r.bytes==null&&(lo!=null||hi!=null)).length};
   }
   async function collect(read,progress) {
     const rows=[], seen=new Set();
@@ -48,7 +136,7 @@
       for (const scene of batch.scenes) {
         if (seen.has(scene.id)) throw Error('changed');
         seen.add(scene.id);
-        rows.push({id:scene.id,bytes:size(scene.files)});
+        rows.push('play_count' in scene?measurements(scene):{id:scene.id,bytes:size(scene.files)});
       }
       progress(rows.length,count);
       if (rows.length===count) return rows;
@@ -79,16 +167,22 @@
   }
   function restoredSize() {
     const draft=read(sessionStorage,'size',null);
-    try {const range=draft&&bounds(draft);return range?{draft,range}:null;} catch {return null;}
+    try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
   }
   if (typeof window==='undefined') {
-    module.exports={bounds,size,select,collect,since,dateInput};
+    module.exports={bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
   // Giffy recognizes the native operation name when excluding silent WebM.
   const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size}}}
+  }`;
+  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType){
+    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{
+      id play_count play_duration resume_time files{id size duration bit_rate}
+      studio{id name} performers{id name}
+    }}
   }`;
   // Only the list's FindScenes observer uses the private cache. All other
   // operations keep the host client, including mutations and configuration.
@@ -101,16 +195,16 @@
         const {filter,scene_filter}=op.variables;
         const base={...filter,per_page:500,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
-        const key=JSON.stringify([base,scene_filter]);
+        const key=JSON.stringify([base,scene_filter,!!range.options]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-            return (await query(minimal,{scene_filter,filter:{...base,page}})).data.findScenes;
+            return (await query(range.options?detailed:minimal,{scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown}=select(cache.rows,range,filter);
+        const {ids,count,filesize,unknown,stats,cards}=select(cache.rows,range,filter);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -119,7 +213,7 @@
           if (scenes.some(s=>!s)) throw Error('changed');
         }
         signal.throwIfAborted();
-        report({unknown,count});
+        report({unknown,count,stats,cards});
         return {data:{findScenes:{__typename:'FindScenesResultType',count,filesize,duration:null,scenes}}};
       }
       load().catch(err=>{
@@ -145,6 +239,69 @@
   }
 
   const empty={min:'',max:'',unit:1};
+  function Storage({draft,set,submit,status,active,fr,t,button}) {
+    const o=draft.storage,stats=status.stats;
+    const [type,changeType]=R.useState('studio');
+    const [search,searchFor]=R.useState('');
+    const [limit,show]=R.useState(6);
+    const edit=values=>set({...draft,storage:{...o,...values}});
+    const apply=values=>submit({...draft,storage:{...o,...values}});
+    const field=(id,title)=>h('label',{key:id},title,
+      h('input',{className:'form-control form-control-sm',inputMode:'decimal',placeholder:'—',
+        'data-field':id,value:o[id],onChange:e=>edit({[id]:e.target.value})}));
+    const metric=(label,value,detail)=>h('div',{className:'bt-metric'},h('span',null,label),
+      h('strong',null,value),h('small',null,detail));
+    function format(n) {
+      if(n==null) return '—';
+      const i=n>=1e12?3:n>=1e9?2:n>=1e6?1:0;
+      return (n/10**(3*i+3)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+
+        (fr?['ko','Mo','Go','To']:['kB','MB','GB','TB'])[i];
+    }
+    const missing=type==='studio'?t('No studio','Sans studio'):t('No performer','Sans interprète');
+    const groups=(stats?(type==='studio'?stats.studios:stats.people):[])
+      .filter(x=>(x.name||missing).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+    const changed=JSON.stringify(active?.draft)!==JSON.stringify(draft);
+    return h('section',{className:'bt-storage','aria-label':t('Storage','Stockage')},
+      h('div',{className:'bt-row'},
+        h('strong',null,t('Size / minute (MB)','Poids / minute (Mo)')),
+        field('minuteMin','Min'),field('minuteMax','Max'),
+        h('strong',null,t('File bitrate (Mb/s)','Débit fichier (Mb/s)')),
+        field('rateMin','Min'),field('rateMax','Max'),
+        field('target',t('Target (Mb/s)','Cible (Mb/s)')),
+        h('label',null,h('input',{type:'checkbox',checked:o.unseen,onChange:()=>apply({unseen:!o.unseen})}),
+          t('Never played','Jamais regardées')),
+        h('label',null,h('input',{type:'checkbox',checked:o.gains,onChange:()=>apply({gains:!o.gains})}),
+          t('Positive savings only','Gain positif uniquement')),
+        button(t('Large & unplayed ≥ 5 GB','Jamais regardées ≥ 5 Go'),
+          ()=>submit({...draft,min:'5',max:'',unit:1,storage:{...o,unseen:true}})),
+        o.group&&button((o.group.name||missing)+' ×',()=>apply({group:null}),true),
+        button(t('Calculate','Calculer'),()=>apply({}),true,'bt-calculate'),
+        button(t('Clear metrics','Effacer les critères de stockage'),()=>submit({...draft,storage:defaults}))),
+      h('small',null,t('Total bitrate including audio. Estimates only. No files are changed.',
+        'Débit total, audio compris. Estimation uniquement. Aucun fichier modifié.')),
+      changed&&h('strong',null,t(' · Calculate to update results',' · Cliquer sur Calculer pour actualiser')),
+      stats&&h(R.Fragment,null,
+        h('div',{className:'bt-metrics'},
+          metric(t('Unique files','Fichiers distincts'),format(stats.total),stats.count+t(' scenes',' scènes')),
+          metric(t('Mean per scene','Moyenne par scène'),format(stats.average),stats.unknown+t(' unknown sizes',' tailles inconnues')),
+          metric(t('Never played','Jamais regardées'),format(stats.unseenBytes),stats.unseen+t(' scenes',' scènes')),
+          metric(t('Estimated saving','Gain estimé'),format(stats.saving),
+            stats.eligible+t(' files at ',' fichiers à ')+String(stats.target).replace('.',fr?',':'.')+' Mb/s')),
+        stats.missing>0&&h('small',null,stats.missing+t(' files without duration omitted from savings.',' fichiers sans durée exclus du gain.')),
+        h('div',{className:'bt-row'},
+          h('strong',null,t('Space by','Espace par')),
+          ...[['studio','Studio'],['performer',t('Performer','Interprète')]].map(([key,label])=>
+            button(label,()=>{changeType(key);show(6);searchFor('');},type===key)),
+          h('input',{type:'search',className:'form-control form-control-sm',placeholder:t('Find a name','Rechercher un nom'),
+            value:search,onChange:e=>{searchFor(e.target.value);show(6);}}),
+          h('small',null,t('Select a name to filter. Group totals may overlap.',
+            'Cliquer sur un nom pour filtrer. Un même fichier peut figurer dans plusieurs groupes.'))),
+        h('div',{className:'bt-groups'},groups.slice(0,limit).map(g=>
+          h('button',{key:g.id,type:'button',className:'btn btn-secondary btn-sm',
+            onClick:()=>apply({group:{type,id:g.id,name:g.name||missing}})},
+            h('span',null,g.name||missing),h('small',null,g.count+' · '+format(g.bytes))))),
+        groups.length>limit&&button(t('Show more','Afficher plus'),()=>show(limit+12))));
+  }
   function Panel({toolbar,active,status,apply}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
@@ -153,7 +310,7 @@
     const {filter,setFilter,listSelect}=toolbar;
     function submit(value,refresh=false,skipPage=false) {
       let range;
-      try {range=bounds(value);} catch(e) {warn(e.message);return;}
+      try {range=storageOptions(value);} catch(e) {warn(e.message);return;}
       warn(''); set(value);
       listSelect.onSelectNone();
       if (!skipPage && filter.currentPage!==1) setFilter(filter.changePage(1));
@@ -211,7 +368,7 @@
       save(items);warn('');
     }
     function savePreset() {
-      try {bounds(draft);} catch(e) {warn(e.message);return;}
+      try {storageOptions(draft);} catch(e) {warn(e.message);return;}
       const label=name.trim();
       if(!label || presets.some(p=>p.name===label)) return warn('name');
       const date=matches ? rule : current ? {fixed:JSON.parse(signature)} : null;
@@ -247,7 +404,7 @@
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
         onChange:e=>set({...draft,unit:Number(e.target.value)})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit(empty)),
+      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -262,8 +419,9 @@
         h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
+      button(t('Storage','Stockage'),()=>submit({...draft,storage:draft.storage?null:defaults}),!!draft.storage,'bt-open-storage'),
       active&&h('span',{className:'bt-status',role:'status'},
-        (active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
+        (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
         status.failed?t('Load failed','Échec du chargement'):status.count!=null?
           status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
@@ -278,7 +436,7 @@
       !fold&&h('div',{className:'bt-row bt-quick'},
         ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
         ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
-          button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({unit,min,max}))),
+          button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max}))),
         button(t('Reset','Réinitialiser'),()=>{added(null);submit(empty,false,true);}),
         h('div',{className:'bt-save'},
           h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
@@ -288,7 +446,9 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
+      !fold&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
       error&&h('span',{role:'alert'},({
+        target:t('Choose a target bitrate above zero.','Choisir un débit cible supérieur à zéro.'),
         range:t('Minimum exceeds maximum.','Le minimum dépasse le maximum.'),
         dates:t('Choose a valid start and end date.','Vérifier les deux dates et leur ordre.'),
         storage:t('Browser storage unavailable.','Stockage du navigateur indisponible.'),
@@ -311,13 +471,28 @@
     const cache=R.useRef({});
     const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report):parent,[parent,active]);
     const apply=(value,refresh)=>{if(refresh) cache.current.key=null;write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
-    return h(A.ApolloProvider,{client},h(Inner,{original,params,active,status,apply}));
+    return h(A.ApolloProvider,{client},h(Metrics.Provider,{value:status.cards},h(Inner,{original,params,active,status,apply})));
   }
   function Inner({original,params,...props}) {
     return decorate(original(...params),props);
   }
   // SlimSceneData omits created_at. Fetch only the visible page in one batch.
   const Dates=R.createContext({});
+  const Metrics=R.createContext(null);
+  function CardMetrics({id}) {
+    const item=R.useContext(Metrics)?.[id];
+    if(!item) return null;
+    const fr=localStorage.getItem('betterTag.lang')==='fr';
+    const fmt=n=>n==null?'—':n.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2});
+    const saving=item.saving>=1e9?fmt(item.saving/1e9)+(fr?' Go':' GB'):fmt(item.saving/1e6)+(fr?' Mo':' MB');
+    return h('span',{className:'bt-card-metrics'},fmt(item.minute)+(fr?' Mo/min':' MB/min')+
+      ' · '+fmt(item.rate)+' Mb/s'+(item.saving>0?' · '+(fr?'Gain ≈ ':'Save ≈ ')+saving:''));
+  }
+  api.patch.after('SceneCard.Details',(...args)=>{
+    const result=args.pop();
+    return /^\/scenes\/?$/.test(location.pathname)?
+      h(R.Fragment,null,result,h(CardMetrics,{id:args[0].scene.id})):result;
+  });
   const dateQuery=A.gql`query BetterTagCardDates($ids:[ID!]){
     findScenes(ids:$ids){scenes{id created_at}}
   }`;

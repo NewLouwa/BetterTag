@@ -6,6 +6,19 @@
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
 .bt-size .bt-status { font-size:.85rem }
 .bt-size button { white-space:nowrap }
+.bt-storage { width:100%; min-width:0; font-size:.9rem }
+.bt-card-metrics { display:block; font-size:.8rem; padding:.2rem .5rem; font-variant-numeric:tabular-nums }
+.bt-storage label { display:flex; align-items:center; gap:.3rem; margin:0 }
+.bt-size .bt-storage input[data-field] { width:5rem }
+.bt-storage .bt-row { margin:.4rem 0 }
+.bt-metrics,.bt-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.45rem; margin:.6rem 0 }
+.bt-metric { display:flex; flex-direction:column; padding:.5rem .8rem; background:rgba(125,150,170,.12); border-radius:.3rem }
+.bt-size .bt-metric strong { font-size:1.25rem; font-variant-numeric:tabular-nums }
+.bt-groups .btn { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0 }
+.bt-groups span { overflow:hidden; text-overflow:ellipsis }
+.bt-storage small { font-size:.82rem; opacity:.88 }
+.bt-storage button { white-space:normal }
+.bt-groups button.btn { white-space:nowrap }
 .bt-size .bt-toggle { font-weight:600; background:transparent; border:0; color:inherit }
 .bt-fold > :not(.bt-toggle):not(span) { display:none }
 .bt-row { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; width:100%; border-top:1px solid rgba(140,155,168,.25); padding-top:.45rem }

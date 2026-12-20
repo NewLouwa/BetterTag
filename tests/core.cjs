@@ -167,3 +167,47 @@ test('collection size uses readable units',()=>{
  assert.equal(librarySize(7,false),'7 B');
  assert.equal(librarySize(1450000000,false),'1.45 GB');
 });
+const {videoRules}=require('../BetterTag/better-tag.js');
+test('all positive video conditions must hold on the same file, exclusions cover all versions',()=>{
+ const a={width:3840,height:2160,video_codec:'h264',frame_rate:23.976};
+ const b={width:1920,height:1080,video_codec:'h265',frame_rate:60};
+ const width={op:'and',field:'width',cmp:'min',value:'3840'};
+ const codec={op:'or',field:'video_codec',value:'HEVC'};
+ const fps={op:'or',field:'frame_rate',cmp:'eq',value:'23,976'};
+ assert.equal(videoRules([width,codec])([a,b]),false);
+ assert.equal(videoRules([width,codec,fps])([a,b]),true);
+ assert.equal(videoRules([width,fps,{...codec,op:'except'}])([a,b]),false);
+ assert.equal(videoRules([width])([]),false);
+ assert.equal(videoRules([{...codec,op:'except'}])([]),true);
+});
+test('video units, ratio tolerance, codecs, extension, missing values and validation',()=>{
+ const test=(field,value,cmp='min')=>videoRules([{op:'and',field,value,cmp}]);
+ const files=[{width:1920,height:1088,duration:90,bit_rate:2500000,basename:'Movie.MKV',audio_codec:'AC-3'}];
+ for(const [field,value] of [['ratio','16:9'],['duration','1,5'],['orientation','wide'],['audio_codec','ac3'],['extension','.mkv'],['bit_rate','2.5']]){
+   assert(test(field,value)(files));assert(!test(field,value)([{}]));
+ }
+ assert(!test('duration','1.49','max')(files));
+ assert(!test('ratio','1:1')(files));
+ for(const [k,v] of [['ratio','0:0'],['height','-1'],['duration',''],['invalid','abc']])assert.throws(()=>test(k,v),/video/);
+});
+test('AND and two OR groups, EXCEPT and penalties normalize independently',()=>{
+ const ids='abcdefghij'.split('');
+ const dir=ids.map(id=>({id,parents:[]}));
+ const slots=['and','or','or','or2','or2','except','penalty','prefer','prefer','prefer'].map((mode,i)=>({id:ids[i],mode,weight:'10'}));
+ const score=makeScorer(weights({...initialTags(),slots}),dir);
+ assert.equal(score(['a','b','d']),37.5);
+ assert.equal(score(['a','b','e','g']),25);
+ assert.equal(score(['a','b','e','f']),null);
+ assert.equal(score(['a','b']),null);
+ assert.equal(score(['a','d']),null);
+ assert.equal(score(['b','d']),null);
+ assert.throws(()=>weights({...initialTags(),slots:slots.concat(slots[0])}),/mode/);
+ const veto=makeScorer(weights({...initialTags(),slots:slots.slice(5,7)}),dir);
+ assert.equal(veto(['g']),90);assert.equal(veto([]),100);assert.equal(veto(['f']),null);
+});
+test('advanced rules survive a JSON round trip and filter before pagination',()=>{
+ const draft={min:'',max:'',unit:1,video:[{field:'height',op:'and',cmp:'min',value:'720'}]};
+ const rows=[360,720,1080,2160].map((height,i)=>({id:String(i+1),bytes:null,dimensions:[{height}]}));
+ const view=select(rows,storageOptions(JSON.parse(JSON.stringify(draft))),{page:2,per_page:1});
+ assert.equal(view.count,3);assert.deepEqual(view.ids,[3]);
+});

@@ -32,14 +32,18 @@
     if(!(f.duration>0)||size([f])==null) return 0;
     return Math.max(0,Number(f.size)-Math.ceil(f.duration*target*1e6/8));
   }
+  const modes={prefer:['Prefer','Préférer'],and:['AND · required','ET · requis'],or:['OR · group A','OU · groupe A'],or2:['OR · group B','OU · groupe B'],except:['EXCEPT','SAUF'],penalty:['Penalty','Pénalité']};
+  const positiveTag=s=>!['penalty','except'].includes(s.mode);
   function weights(spec) {
     if(!spec) return null;
     const slots=spec.slots.filter(s=>s.id);
     if(!slots.length) return null;
-    if(slots.length>3||new Set(slots.map(s=>s.id)).size!==slots.length) throw Error('duplicate');
+    if(spec.slots.length>10||slots.some(s=>!Object.hasOwn(modes,s.mode??'prefer')))throw Error('mode');
+    if(slots.length>10||new Set(slots.map(s=>s.id)).size!==slots.length) throw Error('duplicate');
     const integer=n=>/^\d{1,3}$/.test(String(n))&&Number(n)<=100;
     if(!integer(spec.threshold)||slots.some(s=>!integer(s.weight))) throw Error('percent');
-    const total=slots.reduce((n,s)=>n+Number(s.weight),0);
+    const positive=slots.filter(positiveTag);
+    const total=positive.length?positive.reduce((n,s)=>n+Number(s.weight),0):100;
     if(!total) throw Error('zero');
     return {...spec,slots,total};
   }
@@ -52,15 +56,25 @@
       if(!children.has(slot.id)) throw Error('missingTag');
       const ids=new Set([slot.id]);
       for(const id of ids) for(const child of children.get(id)||[]) ids.add(child);
-      return {ids,weight:Number(slot.weight)};
+      return {ids,mode:slot.mode||'prefer',weight:Number(slot.weight)};
     });
+    const baseline=rules.some(positiveTag)?0:100;
+    const needA=rules.some(r=>r.mode==='or'),needB=rules.some(r=>r.mode==='or2');
     return ids=>{
-      let points=0,hits=0;
-      for(const rule of rules) if(ids.some(id=>rule.ids.has(id))) {
-        points+=rule.weight;
-        hits++;
+      let points=baseline,hitA=false,hitB=false;
+      for(const rule of rules) {
+        const hit=ids.some(id=>rule.ids.has(id));
+        if(rule.mode==='except'){if(hit)return null;continue;}
+        if(rule.mode==='penalty'){if(hit)points-=rule.weight;continue;}
+        if(!hit&&(spec.all||rule.mode==='and'))return null;
+        if(hit){
+          points+=rule.weight;
+          if(rule.mode==='or')hitA=true;
+          if(rule.mode==='or2')hitB=true;
+        }
       }
-      if((spec.all&&hits!==rules.length)||points*100<Number(spec.threshold)*spec.total) return null;
+      points=Math.max(0,points);
+      if((needA&&!hitA)||(needB&&!hitB)||points*100<Number(spec.threshold)*spec.total) return null;
       return points*100/spec.total;
     };
   }
@@ -101,10 +115,64 @@
       recipe('save',t('Potential savings at 5 Mb/s','Gain potentiel à 5 Mb/s'),{storage:{...defaults,gains:true}})
     ];
   }
+  const videoFields={
+    orientation:['Orientation','Orientation'],ratio:['Aspect ratio','Format d’image'],
+    video_codec:['Video codec','Codec vidéo'],audio_codec:['Audio codec','Codec audio'],
+    extension:['Extension','Extension'],frame_rate:['FPS','Images/s'],width:['Width (px)','Largeur (px)'],
+    height:['Height (px)','Hauteur (px)'],duration:['Duration (min)','Durée (min)'],bit_rate:['Bitrate (Mb/s)','Débit (Mb/s)']
+  };
+  const orientations={wide:['Landscape','Paysage'],tall:['Portrait','Portrait'],square:['Square','Carré']};
+  const operators={and:['AND','ET'],or:['OR','OU'],except:['EXCEPT','SAUF']};
+  const numericField=key=>['frame_rate','width','height','duration','bit_rate'].includes(key);
+  function codec(value) {
+    const key=String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    return ({h264:'avc',avc1:'avc',x264:'avc',h265:'hevc',x265:'hevc',hev1:'hevc',hvc1:'hevc',av01:'av1',vp09:'vp9'})[key]||key;
+  }
+  function videoRules(spec) {
+    if(spec==null)return null;
+    if(!Array.isArray(spec)||spec.length>20)throw Error('video');
+    if(!spec.length)return null;
+    const groups={and:[],or:[],except:[]};
+    for(const {op,field,value,cmp} of spec){
+      if(!Object.hasOwn(groups,op)||!Object.hasOwn(videoFields,field)||typeof value!=='string')throw Error('video');
+      const text=value.trim().toLowerCase().replace(',','.');
+      const positive=s=>/^\d{1,9}(\.\d{1,6})?$/.test(s)&&Number(s)>0;
+      let match;
+      if(numericField(field)){
+        if(!positive(text)||!['min','max','eq'].includes(cmp))throw Error('video');
+        const n=Number(text)*(field==='duration'?60:field==='bit_rate'?1e6:1);
+        match=f=>f[field]>0&&(cmp==='min'?f[field]>=n:cmp==='max'?f[field]<=n:Math.abs(f[field]-n)<(field==='frame_rate'?0.005:0.000001));
+      }else if(field==='orientation'){
+        if(!Object.hasOwn(orientations,text))throw Error('video');
+        match=f=>f.width>0&&f.height>0&&(f.width===f.height?'square':f.width>f.height?'wide':'tall')===text;
+      }else if(field==='ratio'){
+        const parts=text.split(':');
+        if(parts.length>2||!parts.every(positive))throw Error('video');
+        const ratio=Number(parts[0])/Number(parts[1]||1);
+        match=f=>f.width>0&&f.height>0&&Math.abs(f.width/f.height/ratio-1)<=0.01000001;
+      }else if(field==='extension'){
+        const suffix=text.replace(/^\./,'');
+        if(!/^[a-z0-9]{1,16}$/.test(suffix))throw Error('video');
+        match=f=>f.basename?.toLowerCase().endsWith('.'+suffix);
+      }else{
+        const name=codec(text);
+        if(!name)throw Error('video');
+        match=f=>codec(f[field])===name;
+      }
+      groups[op].push(match);
+    }
+    return files=>{
+      const list=files||[];
+      if(groups.except.some(test=>list.some(test)))return false;
+      if(!groups.and.length&&!groups.or.length)return true;
+      return list.some(file=>groups.and.every(test=>test(file))&&(!groups.or.length||groups.or.some(test=>test(file))));
+    };
+  }
   function storageOptions(draft) {
     const tags=weights(draft.ranking);
     const smart=draft.smart;
-    const range=tags||smart?{lo:null,hi:null,...bounds(draft),tags,smart}:bounds(draft);
+    const video=videoRules(draft.video);
+    const range=tags||smart||video?{lo:null,hi:null,...bounds(draft),tags,smart,video}:bounds(draft);
     if(draft.exclusive&&range?.lo!=null) {
       range.lo+=1n;
       if(range.hi!=null&&range.lo>range.hi) throw Error('range');
@@ -185,17 +253,18 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options,tags,smart},filter,catalog=[],tracks=null) {
+  function select(rows,{lo,hi,options,tags,smart,video},filter,catalog=[],tracks=null) {
     const score=tags&&makeScorer(tags,catalog);
     const scores=new Map();
     const result=rows.filter(r=>{
+      if(video&&!video(r.dimensions))return false;
       if(!smartMatch(r,smart,tracks)) return false;
       if(score) {
         const value=score(r.tagIds);
         if(value==null) return false;
         scores.set(r.id,value);
       }
-      return ((lo==null&&hi==null&&(options||tags||smart))||
+      return ((lo==null&&hi==null&&(options||tags||smart||video))||
       (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options));
     });
     if (filter.sort==='filesize') {
@@ -274,7 +343,7 @@
     return (bytes/1000**unit).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -303,13 +372,15 @@
     promise.catch(()=>{if(directory?.promise===promise) directory=null;});
     return promise;
   }
-  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!){
-    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size width @include(if:$dims) height @include(if:$dims)}
+  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
+    findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size duration @include(if:$technical) bit_rate @include(if:$technical) width @include(if:$dims) height @include(if:$dims)
+        basename @include(if:$technical) video_codec @include(if:$technical) audio_codec @include(if:$technical) frame_rate @include(if:$technical)}
       captions @include(if:$subs){language_code} tags @include(if:$withTags){id}}}
   }`;
-  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!){
+  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{
-      id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate width @include(if:$dims) height @include(if:$dims)}
+      id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate width @include(if:$dims) height @include(if:$dims)
+        basename @include(if:$technical) video_codec @include(if:$technical) audio_codec @include(if:$technical) frame_rate @include(if:$technical)}
       captions @include(if:$subs){language_code}
       studio{id name} performers{id name}
     }}
@@ -326,14 +397,15 @@
         const base={...filter,per_page:500,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
         const withTags=!!(range.tags||range.smart?.untagged);
-        const dims=!!range.smart?.uhd,subs=!!range.smart?.french;
+        const technical=!!range.video;
+        const dims=technical||!!range.smart?.uhd,subs=!!range.smart?.french;
         const catalog=range.tags?await tagDirectory(parent):[];
         signal.throwIfAborted();
-        const key=JSON.stringify([base,scene_filter,!!range.options,withTags,dims,subs]);
+        const key=JSON.stringify([base,scene_filter,!!range.options,withTags,dims,subs,technical]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-            return (await query(range.options?detailed:minimal,{withTags,dims,subs,scene_filter,filter:{...base,page}})).data.findScenes;
+            return (await query(range.options?detailed:minimal,{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
@@ -489,9 +561,47 @@
             onMouseDown:e=>e.preventDefault(),onClick:()=>choose(tag)},tag.name,
             text&&!tagText(tag.name).includes(text)&&h('small',null,' · '+tag.aliases.find(a=>tagText(a).includes(text))))))),
       h('input',{className:'form-control form-control-sm bt-weight',type:'text',inputMode:'numeric',
-        'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,value:slot.weight,
+        'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,disabled:slot.mode==='except',value:slot.weight,
         onChange:e=>update({weight:e.target.value})}),
       h('small',null,share+' %'));
+  }
+  function VideoEditor({draft,set,submit,t,button}) {
+    const rows=draft.video||[];
+    function change(video){set({...draft,video});}
+    function add(op,field='orientation',value='wide'){
+      change([...rows,{op,field,cmp:'min',value}]);
+    }
+    function selectField(options,value,edit,label,cls){
+      return h('select',{className:'form-control form-control-sm '+cls,value,'aria-label':label,onChange:e=>edit(e.target.value)},
+        ...Object.entries(options).map(([k,v])=>h('option',{key:k,value:k},t(...v))));
+    }
+    return h('section',{className:'bt-video'},
+      h('div',{className:'bt-row'},h('strong',null,t('Video rules','Règles vidéo')),
+        h('small',null,t('One file must match all AND rules and at least one OR if present. EXCEPT vetoes the whole scene.',
+          'Un même fichier doit respecter tous les ET et au moins un OU si présent. Un SAUF sur un fichier exclut la scène.'))),
+      ...rows.map(({op,field,cmp,value},i)=>{
+        const edit=patch=>change(rows.map((r,j)=>j===i?{...r,...patch}:r));
+        const label=t(...videoFields[field])+' '+(i+1);
+        return h('div',{className:'bt-rule',key:i},
+          selectField(operators,op,v=>edit({op:v}),t('Logic ','Logique ')+(i+1),'bt-op'),
+          selectField(videoFields,field,v=>edit({field:v,value:v==='orientation'?'wide':'',cmp:'min'}),t('Field ','Champ ')+(i+1),'bt-field'),
+          numericField(field)&&selectField({min:['≥','≥'],max:['≤','≤'],eq:['=','=']},cmp,v=>edit({cmp:v}),t('Comparison ','Comparaison ')+(i+1),'bt-cmp'),
+          field==='orientation'?selectField(orientations,value,v=>edit({value:v}),label,'bt-value'):
+          h('input',{className:'form-control form-control-sm bt-value',value,'aria-label':label,maxLength:40,
+            inputMode:numericField(field)?'decimal':'text',placeholder:({ratio:'16:9 ±1%',extension:'mkv',video_codec:'HEVC',audio_codec:'AAC'})[field]||'0',
+            onChange:e=>edit({value:e.target.value})}),
+          h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove rule ','Retirer la règle ')+(i+1),
+            onClick:()=>change(rows.filter((_,j)=>j!==i))},'×'));
+      }),
+      h('div',{className:'bt-row'},
+        rows.length<20&&Object.entries(operators).map(([op,label])=>h('button',{key:op,className:'btn btn-sm btn-secondary bt-add-'+op,type:'button',onClick:()=>add(op)},'+ '+t(...label))),
+        rows.length<20&&button('+ HEVC',()=>add('and','video_codec','HEVC')),
+        rows.length<20&&button('+ 60 fps',()=>add('and','frame_rate','59.94')),
+        rows.length<20&&button('+ 16:9',()=>add('and','ratio','16:9')),
+        button(t('Apply rules','Appliquer les règles'),()=>submit(draft),true,'bt-apply-video'),
+        button(t('Clear rules','Effacer les règles'),()=>submit({...draft,video:[]}))),
+      h('small',null,t('Use 16:9 or 1.78 for ratios (±1%). FPS and bitrate use indexed values. For HDR use a verified tag.',
+        'Ratio au format 16:9 ou 1,78 (±1 %). Fréquence et débit indexés. Pour le HDR, utilise un tag vérifié.')));
   }
   function TagEditor({draft,set,submit,active,t,fr,button}) {
     const client=A.useApolloClient();
@@ -507,7 +617,7 @@
     },[client,retry]);
     const spec=draft.ranking;
     const edit=values=>set({...draft,ranking:{...spec,...values}});
-    const total=spec.slots.reduce((n,s)=>s.id?n+Number(s.weight):n,0);
+    const total=spec.slots.filter(positiveTag).reduce((n,s)=>s.id?n+Number(s.weight):n,0);
     const changed=JSON.stringify(active?.draft?.ranking)!==JSON.stringify(spec);
     const selected=spec.slots.some(s=>s.id);
     const missing=tags&&spec.slots.some(s=>s.id&&!tags.some(x=>x.id===s.id));
@@ -516,14 +626,22 @@
     return h('section',{className:'bt-tags'},
       h('div',{className:'bt-row'},
         h('strong',null,t('Tag weights','Pondération des tags')),
-        h('small',null,t('Choose up to three tags. Shares use only selected weights.',
-          'Choisis jusqu’à trois tags. Les pourcentages tiennent compte des poids sélectionnés.')),
+        h('small',null,t('Up to ten tags. Each OR group needs a match. EXCEPT always wins. Penalties subtract weight.',
+          'Dix tags maximum. Chaque groupe OU exige une correspondance. SAUF est prioritaire. Les pénalités soustraient du poids.')),
         tags===false&&button(t('Retry','Réessayer'),()=>reload(retry+1)),
         tags===null&&h('span',null,'…')),
       tags&&h('div',{className:'bt-slots'},spec.slots.map((slot,index)=>
-        h(TagSlot,{key:index,index,slot,t,tags,share:slot.id&&total?
-          (100*Number(slot.weight)/total).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
-          update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})}))),
+        h('div',{key:index,className:'bt-tag-rule'},
+          h('div',{className:'bt-mode-row'},
+            h('select',{className:'form-control form-control-sm bt-mode','aria-label':t('Role ','Rôle ')+(index+1),value:slot.mode||'prefer',
+              onChange:e=>edit({slots:spec.slots.map((s,i)=>i===index?{...s,mode:e.target.value}:s)})},
+              ...Object.entries(modes).map(([mode,names])=>h('option',{key:mode,value:mode},t(...names)))),
+            spec.slots.length>3&&h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove slot ','Retirer la ligne ')+(index+1),
+              onClick:()=>edit({slots:spec.slots.filter((_,i)=>i!==index)})},'×')),
+          h(TagSlot,{index,slot,t,tags,share:slot.id&&slot.mode!=='except'?
+            ((slot.mode==='penalty'?-1:1)*100*Number(slot.weight)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
+            update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})})))),
+      spec.slots.length<10&&button(t('+ Add tag','+ Ajouter un tag'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),false,'bt-add-tag'),
       missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),
       h('div',{className:'bt-row'},
         h('label',null,t('Minimum score','Score minimum'),
@@ -1026,6 +1144,7 @@
     const chips=[
       (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>submit({...active.draft,min:'',max:'',exclusive:false})],
       active?.draft.storage&&[t('Storage','Stockage'),()=>submit({...active.draft,storage:null})],
+      active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>submit({...active.draft,video:[]})],
       active?.range.tags&&['Tags',()=>submit({...active.draft,ranking:null})],
       current&&[t('Added','Ajout'),()=>added(null)],
       smart&&[collectionName,leave]
@@ -1039,7 +1158,7 @@
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
           onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
+      button(t('Clear','Effacer'),()=>submit({...empty,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -1056,11 +1175,11 @@
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
-        ...[['filters',t('Filters','Filtres')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
+        ...[['filters',t('Filters','Filtres')],['video',t('Advanced','Avancés')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>{
             switchTab(id);
             if(id==='storage'&&!draft.storage)submit({...draft,storage:defaults});
-          }},label,(id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
+          }},label,(id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       active&&h('span',{className:'bt-status',role:'status'},
@@ -1094,6 +1213,7 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
+      !fold&&tab==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
       !fold&&tab==='storage'&&!draft.storage&&button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})),
       !fold&&tab==='storage'&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
@@ -1102,6 +1222,8 @@
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
         collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
         criteria:t('Cannot restore a native filter.','Impossible de restaurer un filtre natif.'),
+        video:t('Check video values. Use positive numbers and ratios such as 16:9.','Vérifie les valeurs vidéo. Utilise des nombres positifs et des ratios comme 16:9.'),
+        mode:t('Check tag roles (10 max).','Vérifie les rôles des tags (10 maximum).'),
         duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),
         percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
         zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),

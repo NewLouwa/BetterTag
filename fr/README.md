@@ -1,4 +1,4 @@
-# Better Tag 0.6.0
+# Better Tag 0.7.0
 
 [English](../README.md)
 
@@ -20,7 +20,7 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
-Dans Scènes, les onglets **Filtres**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
+Dans Scènes, les onglets **Filtres**, **Avancés**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
 
 ## Installation
 
@@ -55,12 +55,24 @@ L’ouverture d’une collection remplace les critères de la liste. **Quitter l
 
 Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par défaut pendant que la liste est visible. Choisir 1, 5, 15 ou 30 minutes dans Actualisation. Le délai est vérifié toutes les 10 secondes et au retour sur l’onglet. Une sélection de fiches suspend l’actualisation périodique. **Actualiser** force une vérification immédiate. Les changements apportés à la vue active doivent être enregistrés pour être conservés à la prochaine ouverture. Les collections fermées sont recalculées à leur réouverture, selon les derniers index Stash et BetterPlayer.
 
+## Filtres vidéo avancés
+
+Dans Scènes, ouvre **Avancés**. Ajoute jusqu’à vingt conditions sur l’orientation, la largeur, la hauteur, le ratio, la fréquence d’images, le codec vidéo ou audio, l’extension, la durée en minutes ou le débit en Mb/s. Clique sur **Appliquer les règles**. Les bornes sont inclusives. Le ratio accepte 16:9 ou 1,78 avec une tolérance de 1 %. Les alias H.265 et HEVC sont équivalents. Le raccourci 60 fps inclut 59,94 images/s. Pour le HDR, utilise un tag vérifié. Stash 0.32.1 ne propose aucun champ HDR dédié.
+
+Un même fichier doit satisfaire tous les ET et au moins un OU si le groupe est rempli. Un SAUF sur un seul fichier écarte toute la scène. Une donnée inconnue ne valide aucune condition positive et ne déclenche aucune exclusion. Exemple avec ET paysage, OU H.264, OU HEVC, SAUF extension AVI. Les filtres natifs et les règles de tags se cumulent avant la pagination. La taille reste celle de toute la scène.
+
+Enregistre un raccourci ou une collection intelligente pour retrouver tes règles. Les collections 0.6 conservent leur fonctionnement. Actualise tous tes navigateurs associés avant de partager de nouvelles règles pour éviter qu’un ancien client les ignore.
+
+## Logique des tags
+
+**Ajouter un tag** permet de passer à dix lignes. **Préférer** ajoute des points. **ET** impose le tag. Les groupes **OU A** et **OU B** exigent chacun au moins une correspondance lorsqu’ils sont remplis. **SAUF** exclut toujours la scène. **Pénalité** soustrait son poids. Par exemple, mets A en ET, B et C en OU A, D en SAUF. Tu obtiens A ET (B OU C) SAUF D. Les groupes OU des tags sont indépendants de ceux des fichiers.
+
 ## Tags pondérés
 
-Dans Scènes, ouvrir **Tags pondérés** et choisir jusqu’à trois tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Régler les poids, le score minimum inclusif puis cliquer sur **Appliquer le classement**.
+Dans Scènes, ouvrir **Tags pondérés** et choisir jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Régler les poids, le score minimum inclusif puis cliquer sur **Appliquer le classement**.
 
-- Les poids initiaux sont 60, 30 et 10. Les poids et le seuil acceptent des entiers de 0 à 100. Au moins un poids sélectionné doit être positif. Score = 100 × somme des poids trouvés / somme des poids sélectionnés. Avec trois tags, le premier et le troisième donnent 70 %. Si seuls les deux premiers tags sont sélectionnés, le premier donne 66,67 %. Le seuil est appliqué avant arrondi. À zéro, les scènes sans correspondance restent visibles.
-- **Exiger tous les tags** inclut ceux de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
+- Les poids initiaux sont 60, 30 et 10. Les poids et le seuil acceptent des entiers de 0 à 100. Si des rôles positifs existent, la somme de leurs poids doit dépasser zéro. Score = 100 × max(0, poids positifs trouvés − pénalités) / somme des poids positifs. Avec seulement des exclusions et pénalités, le score de départ vaut 100. Avec trois tags, le premier et le troisième donnent 70 %. Si seuls les deux premiers tags sont sélectionnés, le premier donne 66,67 %. Le seuil est appliqué avant arrondi. À zéro, les conditions obligatoires et exclusions restent actives.
+- **Exiger tous les tags** impose chaque tag de rôle positif, même de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
 - Le tri par pertinence classe par score décroissant, puis par taille dans le sens choisi et enfin par identifiant croissant. Les tailles inconnues arrivent en dernier à score égal. Le menu natif indique la taille pendant ce classement. **Garder le tri Stash** conserve le seuil et les scores sans trier par score. Les flèches Taille permettent de classer par taille seule. **Retirer la pondération** supprime aussi le seuil.
 - Seuls les tags de la scène sont évalués. Les filtres natifs, les bornes de taille et Stockage se combinent avant pagination. Les raccourcis nommés conservent les noms, identifiants et réglages dans le navigateur. Après une modification des tags, actualiser la liste. Retirer ou remplacer les tags supprimés dans les raccourcis concernés.
 
@@ -80,4 +92,4 @@ Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 
 
 ## Installation depuis le catalogue
 
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.6.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.

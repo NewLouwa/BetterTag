@@ -74,3 +74,12 @@
 .bt-sync small:last-child { flex-basis:100% }
 .bt-sync .bt-code { max-width:100%; width:18rem }
 @media(max-width:600px) { .bt-tabs button { flex:1 1 44%; padding:.4rem } }
+.bt-video { width:100%; min-width:0; font-size:.9rem }
+.bt-rule,.bt-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
+.bt-rule .bt-value.form-control { flex:1; min-width:7rem; max-width:16rem }
+.bt-rule .bt-field.form-control { max-width:100% }
+.bt-tag-rule { min-width:0; border-top:1px solid rgba(140,155,168,.3); padding:.2rem }
+.bt-mode-row { justify-content:space-between }
+.bt-mode-row .bt-mode { max-width:80% }
+.bt-video .bt-row button { white-space:normal }
+@media(max-width:600px) { .bt-rule { border-bottom:1px solid rgba(140,155,168,.3); padding-bottom:.45rem } .bt-size .bt-rule .bt-field { flex:1 1 60%; min-width:7rem } }

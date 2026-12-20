@@ -1,4 +1,4 @@
-# Better Tag 0.6.0
+# Better Tag 0.7.0
 
 [Français](fr/README.md)
 
@@ -20,7 +20,7 @@ Export JSON transfers rules and presentation metadata between browsers using the
 
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
-In Scenes, **Filters**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
+In Scenes, **Filters**, **Advanced**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
 
 ## Install
 
@@ -54,12 +54,24 @@ Opening a collection replaces the current list criteria. **Exit collection** res
 
 Results are recalculated on opening and periodically while the list is visible (default 5 minutes, adjustable to 1, 5, 15 or 30 minutes). The timer checks every 10 seconds and on return to the tab. Selecting cards pauses periodic refresh. **Refresh** forces an immediate check. Changes made to active filters affect the open view. Save them to keep changes on reopening. Closed collections recalculate the next time you open them. Results depend on the latest Stash and BetterPlayer indexes.
 
+## Advanced video filters
+
+In Scenes, select **Advanced**. Add up to twenty conditions for orientation, width, height, aspect ratio, frame rate, video/audio codec, file extension, duration in minutes or bitrate in Mb/s. Choose **Apply rules**. Numeric bounds include their endpoints. Ratios accept 16:9 or 1.78 with 1% tolerance. Codec aliases such as H.265 and HEVC are equivalent. The 60 fps shortcut includes 59.94 fps. For HDR use a verified tag. Stash 0.32.1 has no dedicated HDR field.
+
+One file must meet every AND rule and at least one OR rule when any are present. Any file matching EXCEPT removes the whole scene. Missing metadata cannot satisfy a positive condition or trigger an exclusion. For example, select AND landscape, OR H.264, OR HEVC, EXCEPT extension AVI. Results combine with native filters and tag logic before pagination. Size still covers the whole scene.
+
+Save the result as a shortcut or smart collection. Existing 0.6 collections keep their original behavior. Refresh all paired browsers before sharing new rules so older clients do not ignore them.
+
+## Tag logic
+
+Use **Add tag** to expand to ten slots. **Prefer** adds points. **AND** requires a match. **OR A** and **OR B** each require one match in their own group if populated. **EXCEPT** always rejects a match. **Penalty** subtracts its weight. For example, assign A to AND, B and C to OR A, D to EXCEPT. This gives A AND (B OR C) EXCEPT D. Video and tag OR groups are independent.
+
 ## Tag weights
 
-In Scenes, open **Tag weights** and select up to three tags by name or alias. Use the arrow keys and Enter or select a suggestion. The chosen tag is shown under its canonical name. Each tag ID may appear once. Change any weight, set an inclusive minimum score and select **Apply ranking**.
+In Scenes, open **Tag weights** and select up to ten tags by name or alias. Use the arrow keys and Enter or select a suggestion. The chosen tag is shown under its canonical name. Each tag ID may appear once. Change any weight, set an inclusive minimum score and select **Apply ranking**.
 
-- Weights start at 60, 30 and 10. Weights and threshold accept whole numbers from 0 to 100. At least one chosen weight must be positive. Score = 100 × matched weight / selected weight. With three tags, matching the first and third gives 70%. With only the first two selected, matching the first gives 66.67%. The filter compares the exact score before rounding. A zero threshold keeps nonmatches.
-- **Require all tags** also requires selected tags with zero weight. **Include subtags** follows all descendant levels. A selected tag earns its weight once per scene, even when multiple descendants match. If you select a parent and its child separately, the same child can satisfy both.
+- Weights start at 60, 30 and 10. Weights and threshold accept whole numbers from 0 to 100. The sum of positive-role weights must exceed zero when those roles are present. Score = 100 × max(0, matched positive weight − penalties) / total positive weight. With exclusions and penalties alone the starting score is 100. With three tags, matching the first and third gives 70%. With only the first two selected, matching the first gives 66.67%. The filter compares the exact score before rounding. A zero threshold still enforces mandatory and exclusion rules.
+- **Require all tags** requires every positive-role tag, even with zero weight. **Include subtags** follows all descendant levels. A selected tag earns its weight once per scene, even when multiple descendants match. If you select a parent and its child separately, the same child can satisfy both.
 - Relevance sorts by descending score, then file size in your chosen direction, then ascending scene ID. Unknown sizes come last within each tie. The native sort menu shows file size while this ranking is active. **Keep Stash sort** retains the threshold and score badges without score ordering. Use the size arrows for size ordering or **Clear weights** to remove the score filter entirely.
 - Scores use scene tags only. Native filters, size limits and Storage criteria still apply across the full list before pagination. Named shortcuts include tag IDs, names and ranking settings in browser storage. After editing tags, refresh the list. Remove or replace a deleted tag in a saved shortcut.
 
@@ -79,4 +91,4 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.6.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.0) into a new BetterTag directory inside plugins. Use only one installation method.

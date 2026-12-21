@@ -168,11 +168,82 @@
       return list.some(file=>groups.and.every(test=>test(file))&&(!groups.or.length||groups.or.some(test=>test(file))));
     };
   }
+  const logicFields={size:['Size (GB)','Taille (Go)'],tag:['Tag','Étiquette'],studio:['Studio','Studio'],
+    performer:['Performer','Artiste'],watched:['Playback','Lecture'],...videoFields};
+  function compileLogic(root) {
+    if(root==null)return null;
+    const refs=new Set();
+    let nodes=0;
+    function build(node,key,depth,enabled=true){
+      if(!node||typeof node!=='object'||++nodes>80||depth>6||
+          (node.off!=null&&typeof node.off!=='boolean'))throw Error('logic');
+      const live=enabled&&!node.off;
+      if(Array.isArray(node.children)){
+        if(depth===6||!Object.hasOwn(operators,node.op))throw Error('logic');
+        const tests=node.children.map((n,i)=>build(n,key+'.'+i,depth+1,live)).filter(Boolean);
+        if(!tests.length)return null;
+        if(node.op==='and'){
+          const positive=new Set(),negative=new Set();
+          let lo=null,hi=null;
+          for(const child of node.children){
+            if(child.off)continue;
+            const signature=n=>JSON.stringify([n.field,n.value,n.field==='size'||numericField(n.field)?n.cmp:null]);
+            if(child.op==='except')for(const n of child.children)if(!n.off&&!n.children)negative.add(signature(n));
+            if(child.children)continue;
+            positive.add(signature(child));
+            if(child.field==='size'){
+              const b=sizeRule(child);
+              if(b.lo!=null&&(lo==null||lo<b.lo))lo=b.lo;
+              if(b.hi!=null&&(hi==null||hi>b.hi))hi=b.hi;
+            }
+          }
+          if((lo!=null&&hi!=null&&lo>hi)||[...positive].some(k=>negative.has(k))||
+            ['yes','no'].every(value=>positive.has(JSON.stringify(['watched',value,null]))))throw Error('conflict');
+        }
+        return (r,counts)=>{
+          let hits=0;
+          for(const test of tests){
+            const ok=test(r,counts);
+            if(ok)hits++;
+            if(!counts&&(node.op==='and'?!ok:ok))break;
+          }
+          const pass=node.op==='and'?hits===tests.length:node.op==='or'?hits>0:hits===0;
+          if(counts)counts[key]=(counts[key]||0)+Number(pass);
+          return pass;
+        };
+      }
+      const {field,value}=node;
+      if(!depth||node.op!=null||node.children!=null||!Object.hasOwn(logicFields,field)||typeof value!=='string'||value.length>160)throw Error('logic');
+      if(!live)return null;
+      const text=value.trim().toLowerCase();
+      if(!text)throw Error('logic');
+      if(field==='tag'){refs.add(value);return r=>r.tagIds?.includes(value);}
+      if(field==='studio')return r=>r.studio?.name?.toLowerCase()===text;
+      if(field==='performer')return r=>r.performers?.some(p=>p.name.toLowerCase()===text);
+      if(field==='watched'){
+        if(!['yes','no'].includes(value))throw Error('logic');
+        return r=>r.unseen===(value==='no');
+      }
+      if(field==='size'){
+        const {lo,hi}=sizeRule(node);
+        return r=>r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi);
+      }
+      const match=videoRules([{...node,op:'and'}]);
+      return r=>match(r.dimensions);
+    }
+    function sizeRule({value,cmp}){
+      if(!['min','max','eq'].includes(cmp))throw Error('logic');
+      return bounds({unit:1,min:cmp==='max'?'':value,max:cmp==='min'?'':value});
+    }
+    const match=build(root,'g',0);
+    return match?{match,refs}:null;
+  }
   function storageOptions(draft) {
     const tags=weights(draft.ranking);
     const smart=draft.smart;
     const video=videoRules(draft.video);
-    const range=tags||smart||video?{lo:null,hi:null,...bounds(draft),tags,smart,video}:bounds(draft);
+    const logic=compileLogic(draft.logic);
+    const range=tags||smart||video||logic?{lo:null,hi:null,...bounds(draft),tags,smart,video,logic}:bounds(draft);
     if(draft.exclusive&&range?.lo!=null) {
       range.lo+=1n;
       if(range.hi!=null&&range.lo>range.hi) throw Error('range');
@@ -253,7 +324,11 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options,tags,smart,video},filter,catalog=[],tracks=null) {
+  function select(rows,{lo,hi,options,tags,smart,video,logic},filter,catalog=[],tracks=null,counts=null) {
+    if(logic?.refs.size){
+      const ids=new Set(catalog.map(t=>t.id));
+      for(const id of logic.refs)if(!ids.has(id))throw Error('missingTag');
+    }
     const score=tags&&makeScorer(tags,catalog);
     const scores=new Map();
     const result=rows.filter(r=>{
@@ -264,8 +339,9 @@
         if(value==null) return false;
         scores.set(r.id,value);
       }
-      return ((lo==null&&hi==null&&(options||tags||smart||video))||
-      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options));
+      return ((lo==null&&hi==null&&(options||tags||smart||video||logic))||
+      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options))&&
+        (!logic||logic.match(r,counts));
     });
     if (filter.sort==='filesize') {
       const sign=filter.direction==='DESC' ? -1 : 1;
@@ -396,16 +472,16 @@
         const {filter,scene_filter}=op.variables;
         const base={...filter,per_page:500,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
-        const withTags=!!(range.tags||range.smart?.untagged);
-        const technical=!!range.video;
+        const withTags=!!(range.tags||range.smart?.untagged||range.logic?.refs.size);
+        const technical=!!(range.video||range.logic),details=!!(range.options||range.logic);
         const dims=technical||!!range.smart?.uhd,subs=!!range.smart?.french;
-        const catalog=range.tags?await tagDirectory(parent):[];
+        const catalog=range.tags||range.logic?.refs.size?await tagDirectory(parent):[];
         signal.throwIfAborted();
-        const key=JSON.stringify([base,scene_filter,!!range.options,withTags,dims,subs,technical]);
+        const key=JSON.stringify([base,scene_filter,details,withTags,dims,subs,technical]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-            return (await query(range.options?detailed:minimal,{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
+          return (await query(details?detailed:minimal,{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
@@ -564,6 +640,104 @@
         'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,disabled:slot.mode==='except',value:slot.weight,
         onChange:e=>update({weight:e.target.value})}),
       h('small',null,share+' %'));
+  }
+  function LogicEditor({draft,set,submit,t,button,filter,tracks,warn}){
+    const client=A.useApolloClient(),run=R.useRef(null),drag=R.useRef(null);
+    const [stats,show]=R.useState(null),[tags,list]=R.useState([]);
+    const base=filter.makeFindFilter(),scene_filter=filter.makeFilter();
+    const fingerprint=JSON.stringify([draft,base,scene_filter]);
+    R.useEffect(()=>{show(null);return ()=>run.current?.abort();},[fingerprint,tracks]);
+    const root=draft.logic||{op:'and',children:[]};
+    const hasTags=JSON.stringify(root).includes('"field":"tag"');
+    R.useEffect(()=>{
+      let live=true;
+      if(hasTags)tagDirectory(client).then(data=>{
+        if(live)list([...data].sort((a,b)=>a.name.localeCompare(b.name)));
+      }).catch(()=>{if(live)warn('missingTag');});
+      return ()=>{live=false;};
+    },[hasTags,client]);
+    async function preview(){
+      run.current?.abort();
+      const controller=run.current=new AbortController(),signal=controller.signal;
+      try{
+        warn('');show({busy:true});
+        const range=storageOptions(draft);
+        if(!range?.logic)throw Error('logic');
+        const catalog=range.tags||range.logic.refs.size?await tagDirectory(client):[];
+        const rows=await collect(async page=>{
+          signal.throwIfAborted();
+          return (await client.query({query:detailed,fetchPolicy:'no-cache',
+            context:{queryDeduplication:false,fetchOptions:{signal}},
+            variables:{scene_filter,filter:{...base,sort:'id',direction:'ASC',page,per_page:500},
+              withTags:true,dims:true,technical:true,subs:!!range.smart?.french}})).data.findScenes;
+        },(n,total)=>{if(!signal.aborted)show({busy:true,n,total});});
+        signal.throwIfAborted();
+        const counts={};
+        const {count}=select(rows,range,base,catalog,tracks,counts);
+        show({count,counts});
+      }catch(e){if(!signal.aborted){show(null);warn(['number','range','video','logic','conflict','missingTag'].includes(e.message)?e.message:'preview');}}
+    }
+    function change(next){
+      const size=n=>1+(n.children||[]).reduce((s,c)=>s+size(c),0);
+      if(size(next)>80){warn('limit');return;}
+      warn('');set({...draft,logic:next});
+    }
+    function choice(options,value,onChange,label,cls){
+      return h('select',{value,onChange:e=>onChange(e.target.value),'aria-label':label,className:'form-control form-control-sm '+cls},
+        ...Object.entries(options).map(([v,name])=>h('option',{key:v,value:v},t(...name))));
+    }
+    function render(node,key,replace,siblings,index){
+      const edit=patch=>replace({...node,...patch});
+      const group=!!node.children;
+      const move=from=>{
+        const copy=siblings.items.slice();
+        copy.splice(index,0,copy.splice(from,1)[0]);siblings.update(copy);
+      };
+      const controls=siblings&&h('div',{className:'bt-actions'},
+        h('span',{draggable:true,onDragStart:e=>{drag.current={key:siblings.key,index};e.dataTransfer.setData('text/plain',key);},
+          onDragEnd:()=>{drag.current=null;},title:t('Drag to reorder','Glisser pour déplacer')},'⠿'),
+        index>0&&button('↑',()=>move(index-1)),
+        index<siblings.items.length-1&&button('↓',()=>move(index+1)),
+        button(node.off?t('Enable','Activer'):t('Pause','Suspendre'),()=>edit({off:!node.off})),
+        button(t('Copy','Copier'),()=>{const items=siblings.items.slice();items.splice(index+1,0,structuredClone(node));siblings.update(items);}),
+        button(t('Remove','Retirer'),()=>siblings.update(siblings.items.filter((_,i)=>i!==index))));
+      const props={key,className:(group?'bt-group':'bt-leaf')+(node.off?' bt-paused':''),
+        onDragOver:e=>{if(siblings&&drag.current?.key===siblings.key)e.preventDefault();},
+        onDrop:e=>{if(siblings&&drag.current?.key===siblings.key){e.preventDefault();e.stopPropagation();move(drag.current.index);drag.current=null;}}};
+      if(group){
+        const items=node.children,update=children=>edit({children});
+        return h('div',props,
+          h('div',{className:'bt-row'},
+            choice(operators,node.op,op=>edit({op}),t('Group ','Groupe ')+key,'bt-g-op'),
+            stats?.counts&&h('strong',null,stats.counts[key]??(node.off?'—':0)),
+            button(t('+ Rule','+ Règle'),()=>update([...items,{field:'size',cmp:'min',value:'5'}]),false,'bt-g-rule'),
+            key.split('.').length<6&&button(t('+ Group','+ Groupe'),()=>update([...items,{op:'or',children:[]}]),false,'bt-g-add'),
+            controls),
+          ...items.map((child,i)=>render(child,key+'.'+i,next=>update(items.map((item,j)=>i===j?next:item)),{items,key,update},i)));
+      }
+      const {field,cmp,value}=node,label=t(...logicFields[field])+' '+key;
+      const numeric=field==='size'||numericField(field);
+      const opts=field==='orientation'?orientations:field==='watched'?{yes:['Played','Lue'],no:['Unplayed','Non lue']}:null;
+      return h('div',props,
+        choice(logicFields,field,f=>edit({field:f,value:f==='orientation'?'wide':f==='watched'?'yes':'',cmp:'min'}),t('Field ','Champ ')+key,'bt-g-field'),
+        numeric&&choice({min:['≥','≥'],max:['≤','≤'],eq:['=','=']},cmp,v=>edit({cmp:v}),t('Compare ','Comparer ')+key,'bt-g-cmp'),
+        field==='tag'?h('select',{className:'form-control form-control-sm bt-g-value',value,'aria-label':label,onChange:e=>edit({value:e.target.value})},
+          h('option',{value:''},t('Choose tag','Choisir une étiquette')),
+          value&&!tags.some(x=>x.id===value)&&h('option',{value},'#'+value),
+          ...tags.map(x=>h('option',{key:x.id,value:x.id},x.name+(x.aliases?.length?' · '+x.aliases.join(', '):'')))):
+        opts?choice(opts,value,v=>edit({value:v}),label,'bt-g-value'):
+        h('input',{className:'form-control form-control-sm bt-g-value',value,'aria-label':label,maxLength:160,
+          inputMode:numeric?'decimal':'text',placeholder:({ratio:'16:9',video_codec:'HEVC',extension:'mkv'})[field]||label,onChange:e=>edit({value:e.target.value})}),controls);
+    }
+    return h('div',{className:'bt-logic'},
+      h('small',null,t('AND matches all, OR any, EXCEPT none. Empty and paused groups are ignored. Each rule checks the whole scene.',
+        'ET exige tout, OU au moins un, SAUF aucun. Les groupes vides ou suspendus sont ignorés. Chaque règle porte sur la scène entière.')),
+      render(root,'g',change),
+      h('div',{className:'bt-row'},
+        button(stats?.busy?t('Cancel','Annuler'):t('Preview counts','Prévisualiser'),()=>{if(stats?.busy){run.current.abort();show(null);}else preview();},false,'bt-g-preview'),
+        h('strong',{role:'status',className:'bt-g-count'},stats?.busy?(stats.n||0)+' / '+(stats.total??'…'):stats?stats.count+t(' scenes',' scènes'):''),
+        button(t('Apply groups','Appliquer les groupes'),()=>submit(draft),true,'bt-g-apply'),
+        button(t('Clear groups','Effacer les groupes'),()=>submit({...draft,logic:null}),false,'bt-g-clear')));
   }
   function VideoEditor({draft,set,submit,t,button}) {
     const rows=draft.video||[];
@@ -1184,6 +1358,7 @@
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
     const chips=[
+      active?.range.logic&&[t('Groups','Groupes'),()=>submit({...active.draft,logic:null})],
       (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>submit({...active.draft,min:'',max:'',exclusive:false})],
       active?.draft.storage&&[t('Storage','Stockage'),()=>submit({...active.draft,storage:null})],
       active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>submit({...active.draft,video:[]})],
@@ -1200,7 +1375,7 @@
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
           onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
+      button(t('Clear','Effacer'),()=>submit({...empty,logic:draft.logic,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -1217,11 +1392,11 @@
         h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
         ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
-        ...[['filters',t('Filters','Filtres')],['video',t('Advanced','Avancés')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
+        ...[['filters',t('Filters','Filtres')],['logic',t('Groups','Groupes')],['video',t('Advanced','Avancés')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>{
             switchTab(id);
             if(id==='storage'&&!draft.storage)submit({...draft,storage:defaults});
-          }},label,(id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
+          }},label,(id==='logic'&&active?.range.logic||id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       active&&h('span',{className:'bt-status',role:'status'},
@@ -1256,6 +1431,7 @@
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
+      !fold&&tab==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
       !fold&&tab==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
       !fold&&tab==='storage'&&!draft.storage&&button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})),
@@ -1265,6 +1441,11 @@
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
         collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
         criteria:t('Cannot restore a native filter.','Impossible de restaurer un filtre natif.'),
+        logic:t('Complete at least one active rule and check the groups.','Complète au moins une règle active et vérifie les groupes.'),
+        conflict:t('Conflicting rules in an AND group.','Règles incompatibles dans un groupe ET.'),
+        limit:t('Limit of 80 rules and groups.','Limite de 80 règles et groupes.'),
+        missingTag:t('Tag unavailable. Reload the page.','Étiquette indisponible. Recharge la page.'),
+        preview:t('Preview failed. Please retry.','Échec de l’aperçu. Réessaie.'),
         video:t('Check video values. Use positive numbers and ratios such as 16:9.','Vérifie les valeurs vidéo. Utilise des nombres positifs et des ratios comme 16:9.'),
         mode:t('Check tag roles (10 max).','Vérifie les rôles des tags (10 maximum).'),
         duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),

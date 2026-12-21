@@ -75,6 +75,20 @@
 .bt-sync .bt-code { max-width:100%; width:18rem }
 @media(max-width:600px) { .bt-tabs button { flex:1 1 44%; padding:.4rem } }
 .bt-video { width:100%; min-width:0; font-size:.9rem }
+.bt-logic { width:100%; min-width:0 }
+.bt-group { border-left:3px solid var(--primary,#137bb0); padding:.4rem .1rem .4rem .65rem; margin:.35rem 0; background:rgba(127,149,164,.085) }
+.bt-group .bt-group { border-left-color:#58b7a4 }
+.bt-group .bt-group .bt-group { border-left-color:#bb95df }
+.bt-leaf,.bt-actions,.bt-logic .bt-row { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; min-width:0; margin:.25rem 0 }
+.bt-actions { margin-left:auto }
+.bt-actions span { cursor:grab; font-size:1.3rem }
+.bt-logic .form-control { flex:0 1 10rem; min-width:0; max-width:100% }
+.bt-logic .bt-g-value { flex:1 1 9rem }
+.bt-logic .bt-g-op { flex-basis:7rem }
+.bt-logic .bt-g-cmp { flex-basis:4rem }
+.bt-paused { border-left:3px dashed gray; background:rgba(100,100,100,.18) }
+.bt-paused .form-control { opacity:.65 }
+@media(max-width:600px){.bt-group{padding-left:.3rem}.bt-actions{margin-left:0}.bt-logic .btn{white-space:normal}}
 .bt-rule,.bt-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
 .bt-rule .bt-value.form-control { flex:1; min-width:7rem; max-width:16rem }
 .bt-rule .bt-field.form-control { max-width:100% }

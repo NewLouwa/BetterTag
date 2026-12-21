@@ -1,4 +1,4 @@
-# Guide de Better Tag 0.8.0
+# Guide de Better Tag 0.9.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -40,7 +40,7 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
-Dans Scènes, les onglets **Filtres**, **Avancés**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
+Dans Scènes, les onglets **Filtres**, **Groupes**, **Avancés**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
 
 ## Utilisation
 
@@ -70,6 +70,20 @@ Ouvrir **Collections** dans Scènes. Choisir un modèle ou régler la recherche,
 L’ouverture d’une collection remplace les critères de la liste. **Quitter la collection** rétablit les filtres précédents. **Mettre à jour la collection** enregistre les changements et permet de renommer une collection personnelle. Le bouton × supprime uniquement sa définition locale après confirmation. Pour personnaliser un modèle, créer une copie nommée. Les noms, termes de recherche et règles restent dans le profil de ce navigateur.
 
 Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par défaut pendant que la liste est visible. Choisir 1, 5, 15 ou 30 minutes dans Actualisation. Le délai est vérifié toutes les 10 secondes et au retour sur l’onglet. Une sélection de fiches suspend l’actualisation périodique. **Actualiser** force une vérification immédiate. Les changements apportés à la vue active doivent être enregistrés pour être conservés à la prochaine ouverture. Les collections fermées sont recalculées à leur réouverture, selon les derniers index Stash et BetterPlayer.
+
+## Groupes imbriqués
+
+Pour trouver les scènes de 5 Go ou plus en HEVC ou AV1 que tu n’as pas encore lues, ouvre **Scènes → Better Tag → Groupes**.
+
+1. Garde **ET** à la racine. Clique sur **+ Règle**, puis choisis **Taille (Go) ≥ 5**.
+2. À la racine, clique sur **+ Groupe**. Dans ce groupe **OU**, ajoute deux règles **Codec vidéo** avec les valeurs `HEVC` et `AV1`.
+3. Ajoute un second groupe à la racine, choisis **SAUF**, puis ajoute **Lecture → Lue**. Une lecture partielle compte aussi.
+4. Clique sur **Prévisualiser**. Chaque groupe compte ses propres résultats parmi les scènes qui passent les filtres natifs et les autres onglets. Les groupes peuvent se chevaucher. Le total à la racine donne le résultat final avant pagination.
+5. Clique sur **Appliquer les groupes**, puis enregistre un raccourci ou une collection. Actualise tous les appareils avant de synchroniser les nouvelles règles.
+
+**ET** exige toutes les conditions, **OU** au moins une et **SAUF** aucune. Pour exclure uniquement les scènes qui remplissent deux conditions ensemble, place un groupe ET dans SAUF. Les flèches et la poignée déplacent les éléments dans leur groupe. Tu peux aussi copier ou suspendre une branche. Les groupes vides et les éléments suspendus sont ignorés. Limite de six niveaux et de 80 éléments, racine comprise.
+
+La taille additionne les fichiers distincts. Une taille inconnue ne satisfait aucune règle de taille. Chaque règle vidéo peut correspondre à un fichier différent de la scène. Utilise **Avancés** pour exiger un même fichier. Les étiquettes utilisent leur identifiant exact, les artistes et studios leur nom complet sans tenir compte de la casse. Le constructeur repère certaines contradictions directes dans un ET, dont des bornes de taille inversées. L’aperçu peut prendre du temps sur une grande bibliothèque et peut être annulé.
 
 ## Filtres vidéo avancés
 
@@ -109,3 +123,5 @@ Pour tester la gestion en environnement isolé, définis `BT_MANAGER_ONLY=1` ava
 Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 et @ffprobe-installer/win32-x64. Définir STASH_EXE avec le chemin de l’exécutable Stash et lancer `node tests/lab.cjs` depuis un espace de travail temporaire où les dépendances sont accessibles. Chaque essai crée son propre dossier, une base de test, des vidéos synthétiques et des journaux. Seule la base de test est modifiée. Le serveur temporaire est arrêté à la fin.
 
 Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a été vérifié sur Stash 0.32.1 dans Docker avec une copie isolée du catalogue et les archives publiées.
+
+La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.

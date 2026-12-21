@@ -3,6 +3,37 @@ const {size,bounds,select,collect,since}=require('../BetterTag/better-tag.js');
 const {measurements,summarize,storageOptions,defaults}=require('../BetterTag/better-tag.js');
 const {weights,makeScorer,initialTags,tagText}=require('../BetterTag/better-tag.js');
 const {recipes,smartMatch,monthStart,due}=require('../BetterTag/better-tag.js');
+const group=(op,...children)=>({op,children}),rule=(field,value,cmp='min')=>({field,value,cmp});
+const tree=logic=>storageOptions({min:'',max:'',unit:1,logic});
+test('groups count whole native results, before pagination, including nested exclusions',()=>{
+  const rows=Array.from({length:1100},(_,i)=>({id:String(i+1),bytes:BigInt(i)*1000000000n,
+    dimensions:[{width:1920},{video_codec:'hevc'}],unseen:i%2===0,tagIds:i%5?[]:['3']}));
+  const query=group('and',rule('size','5'),group('or',rule('width','3840'),rule('video_codec','h265')),
+    group('except',group('or',rule('tag','3'),rule('watched','yes'))));
+  const options=tree(JSON.parse(JSON.stringify(query))),counts={};
+  const page=select(rows,options,{page:2,per_page:24},[{id:'3'}],null,counts);
+  const expected=rows.filter((_,i)=>i>=5&&i%2===0&&i%5);
+  assert.deepEqual(page.ids,expected.slice(24,48).map(x=>+x.id));
+  assert.equal(page.count,expected.length);
+  assert.equal(counts.g,page.count);
+  assert.equal(counts['g.1'],1100);
+  assert.equal(counts['g.2.0'],660);
+  assert.throws(()=>select(rows,options,{}),/missingTag/);
+});
+test('paused and empty groups are neutral, studio and performer names use exact case-insensitive matches',()=>{
+  const off={...group('or',rule('tag','1')),off:true};
+  assert.equal(tree(group('except',off,group('and'))),null);
+  const rows=[{id:'4',bytes:null,studio:{name:'Star'},performers:[{name:'Ada'}]}];
+  assert.equal(select(rows,tree(group('and',off,rule('studio','STAR'),rule('performer','ada'))),{}).count,1);
+  assert.equal(select(rows,tree(group('and',rule('size','0'))),{}).count,0);
+});
+test('reject impossible ranges, exclusions, unknown fields and excessive imports',()=>{
+  assert.throws(()=>tree(group('and',rule('size','5'),rule('size','4','max'))),/conflict/);
+  assert.throws(()=>tree(group('and',rule('tag','1'),group('except',rule('tag','1')))),/conflict/);
+  assert.throws(()=>tree(group('or',rule('unknown','1'))),/logic/);
+  assert.throws(()=>tree(group('or',...Array(80).fill(rule('size','5')))),/logic/);
+  assert.throws(()=>tree(Array(7).fill(0).reduce(n=>group('and',n),rule('size','5'))),/logic/);
+});
 test('collection snapshots cover all pages and flag partial totals',()=>{
  const rows=[{id:'1',bytes:7n},{id:'2',bytes:null},{id:'3',bytes:5n}];
  const view=select(rows,{smart:{id:'custom-42'}},{page:2,per_page:1,sort:'filesize',direction:'ASC'});

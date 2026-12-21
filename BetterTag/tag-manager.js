@@ -122,6 +122,8 @@
     function refs(id){
       const collections=read(localStorage,'collections',[]),presets=read(localStorage,'presets',[]);
       return [...collections,...presets].filter(x=>{
+        const used=n=>n?.field==='tag'&&n.value===id||n?.children?.some(used);
+        if(used(x.draft?.logic))return true;
         if(x.draft?.ranking?.slots?.some(slot=>slot.id===id))return true;
         function visit(v,inside=false){
           if(!v||typeof v!=='object')return inside&&String(v)===id;

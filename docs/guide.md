@@ -1,4 +1,4 @@
-# Better Tag 0.8.0 user guide
+# Better Tag 0.9.0 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -40,7 +40,7 @@ Export JSON transfers rules and presentation metadata between browsers using the
 
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
-In Scenes, **Filters**, **Advanced**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
+In Scenes, **Filters**, **Groups**, **Advanced**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
 
 ## Use
 
@@ -69,6 +69,20 @@ Open **Collections** in Scenes. Choose a built-in collection or set a search, fi
 Opening a collection replaces the current list criteria. **Exit collection** restores your previous filters. A named collection can be updated or renamed with **Update collection**. The × button deletes only that local definition after confirmation. Create a named copy to customize a built-in collection. Names, search terms and filters are stored locally on this browser profile.
 
 Results are recalculated on opening and periodically while the list is visible (default 5 minutes, adjustable to 1, 5, 15 or 30 minutes). The timer checks every 10 seconds and on return to the tab. Selecting cards pauses periodic refresh. **Refresh** forces an immediate check. Changes made to active filters affect the open view. Save them to keep changes on reopening. Closed collections recalculate the next time you open them. Results depend on the latest Stash and BetterPlayer indexes.
+
+## Nested groups
+
+To find unplayed HEVC or AV1 scenes of at least 5 GB, open **Scenes → Better Tag → Groups**.
+
+1. Keep **AND** at the root. Choose **+ Rule** and set **Size (GB) ≥ 5**.
+2. At the root, choose **+ Group**. Inside this **OR** group, add two **Video codec** rules for `HEVC` and `AV1`.
+3. Add a second group at the root, select **EXCEPT** and add **Playback → Played**. Partial playback counts too.
+4. Choose **Preview counts**. Each group counts its own matches after native filters and other tabs. Groups can overlap. The root shows the final total before pagination.
+5. Choose **Apply groups** and save a shortcut or collection. Refresh all devices before syncing new rules.
+
+**AND** requires all conditions, **OR** at least one, and **EXCEPT** none. To exclude only scenes meeting two conditions together, put an AND group inside EXCEPT. Use arrows or the drag handle to reorder siblings. Copy or pause any branch. Empty groups and paused items are ignored. The tree allows six group levels and 80 items including the root.
+
+Size sums distinct files. Unknown size fails size rules. Each video rule can match a different file in the scene. Use **Advanced** to require the same file. Tags use exact IDs. Performer and studio names match in full, ignoring case. The builder detects some direct contradictions in AND groups, including reversed size bounds. Preview can take time on large libraries and can be cancelled.
 
 ## Advanced video filters
 
@@ -108,3 +122,5 @@ For isolated management tests set `BT_MANAGER_ONLY=1` when running the browser t
 Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 and @ffprobe-installer/win32-x64. Set STASH_EXE to a local Stash executable and run `node tests/lab.cjs` from a writable scratch directory with the test dependencies available. Each run creates a new lab folder with its own database, synthetic videos and logs. The test modifies only that fixture database and stops its own server.
 
 Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in Docker using an isolated copy of the catalog and the published archives.
+
+The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.

@@ -1,4 +1,4 @@
-# Better Tag 0.7.1
+# Better Tag 0.8.0
 
 [English](../README.md)
 
@@ -6,7 +6,25 @@ Extension pour la page principale Scènes. Testée avec Edge sur Stash v0.32.1 d
 
 ## Navigation
 
-Better Tag remplace Étiquettes dans le menu de Stash. Ouvre **Better Tag** pour accéder aux collections, **Gérer les étiquettes** pour retrouver la gestion native ou **Tags pondérés** pour ouvrir le classement dans Scènes. Les liens vers `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
+Better Tag remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Tags pondérés** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
+
+## Gestion des étiquettes
+
+- Clique sur une étiquette sous le lecteur ou sur une carte de la page Scènes pour ouvrir les scènes portant directement ce tag. Les cinq premières étiquettes sont visibles. **+N** déplie les autres. Un clic simple ouvre une nouvelle vue et efface les anciens filtres Better Tag de cet onglet. Le panneau natif des détails reste disponible.
+- La vue d’ensemble charge les étiquettes par lots. Les compteurs couvrent scènes, marqueurs, images, galeries, interprètes, studios et groupes. Consulte les favoris, les ajouts récents, les tags les plus utilisés et la couverture. Clique sur **Actualiser** après des modifications externes. Le nettoyage signale les métadonnées manquantes, les tags rares ou inutilisés, les conflits, les noms atypiques et les problèmes de hiérarchie. Aucune correction automatique.
+- Sélectionne des tags pour modifier les favoris, le nom, la description, les alias ou les parents. Utilise `{name}` pour reprendre le nom dans un renommage ou un alias groupé. Les exports CSV et JSON portent sur la sélection ou les résultats et peuvent contenir des données privées.
+- Les suggestions de doublons tiennent compte de la casse, de la ponctuation, de pluriels simples en anglais, des alias et de quelques variantes et traductions. Le score est indicatif. Compare les scènes communes, les alias et les relations avant de fusionner. Tu peux ignorer une suggestion pour la session ou la masquer dans ce navigateur. Tu peux aussi comparer deux tags ou fusionner la sélection vers une cible explicite. Stash transforme les noms sources en alias.
+- Dans Hiérarchie, dépose une étiquette sur un parent pour ajouter un lien ou utilise les commandes de sélection pour ajouter ou retirer des parents. Les autres liens sont conservés. Une étiquette à plusieurs parents apparaît une fois avec tous leurs noms. Σ compte les scènes de la branche à la demande. Le lien Scènes donne les correspondances directes.
+- Les statistiques analysent les correspondances directes à la demande. Taille, durée et résolution portent sur les fichiers indexés distincts. Les graphiques indiquent les tags associés et les ajouts mensuels. Le pourcentage de lecture utilise le compteur partagé de Stash.
+- Dans Scènes, sélectionne des cartes puis **Modifier les étiquettes** pour ajouter, retirer ou remplacer un tag en conservant les autres. Les modifications s’effectuent une par une avec une pause tous les dix éléments. Arrêter empêche les modifications suivantes. Les précédentes restent appliquées.
+
+### Avant de modifier les données
+
+Chaque opération exige un aperçu et une confirmation. Stash ne garantit pas une transaction unique pour tout le lot. Évite les modifications simultanées. Un changement détecté arrête le traitement. **Historique** conserve les 20 dernières opérations dans le navigateur, y compris des métadonnées privées. La restauration vérifie les valeurs et dates de modification des étiquettes ou associations concernées. Après une erreur réseau, recharge Stash et vérifie son état avant de recommencer. La capacité du navigateur limite le stockage.
+
+**Fusions et suppressions sont définitives. Sauvegarde Stash avant de continuer.** Un téléchargement JSON est déclenché avant la première écriture. Il ne restitue pas les identifiants, les images ou toutes les relations. La cible conserve son image et ses champs personnalisés. Les sources liées à des parents ou enfants sont bloquées. Seuls les tags sans association ni hiérarchie peuvent être supprimés ici. Better Tag vérifie les collections et raccourcis locaux. Vérifie séparément les autres navigateurs, les recherches natives et les outils externes. Aucun traitement automatique ne modifie les étiquettes ou les médias.
+
+Pour tester la gestion en environnement isolé, définis `BT_MANAGER_ONLY=1` avant le test navigateur décrit plus bas. Les créations, modifications, fusions et suppressions concernent uniquement la base temporaire.
 
 ## Bibliothèque de collections
 
@@ -28,7 +46,7 @@ Dans Scènes, les onglets **Filtres**, **Avancés**, **Tags pondérés**, **Stoc
 
 ## Installation
 
-Extraire le dossier BetterTag contenant BetterTag.yml, better-tag.js et better-tag.css dans le répertoire des plugins de Stash. Recharger les plugins dans Stash puis actualiser la page. Pour revenir à la liste habituelle, désactiver Better Tag et actualiser. Aucun service externe ni clé API à configurer.
+Extraire le dossier BetterTag contenant BetterTag.yml, tag-manager.js, better-tag.js et better-tag.css dans le répertoire des plugins de Stash. Recharger les plugins dans Stash puis actualiser la page. Pour revenir à la liste habituelle, désactiver Better Tag et actualiser. Aucun service externe ni clé API à configurer.
 
 ## Utilisation
 
@@ -96,4 +114,4 @@ Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 
 
 ## Installation depuis le catalogue
 
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.1) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.8.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.

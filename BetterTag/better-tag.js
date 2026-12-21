@@ -792,7 +792,8 @@
         },'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
-  function LibraryLinks({tags=false}) {
+  const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;}});
+  function LibraryLinks({tags=false,collections=false}) {
     const fr=french();
     const link=(href,label,current=false,extra={})=>h('a',{href,
       className:'btn btn-sm '+(current?'btn-primary':'btn-secondary'),
@@ -800,7 +801,8 @@
     return h('nav',{className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
       style:{gap:'.5rem'},'aria-label':'Better Tag'},
       tags&&h('strong',{className:'mr-2'},'Better Tag'),
-      link(route,'Collections',!tags),
+      link(route,fr?'Gestion':'Management',!tags&&!collections),
+        link(route+'?view=collections','Collections',collections),
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
       link('/scenes',fr?'Tags pondérés':'Tag weights',false,{onClick:e=>{
         if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0)write(sessionStorage,'openWeights',true);
@@ -812,6 +814,7 @@
   });
   function Grid() {
     const t=(en,fr)=>french()?fr:en;
+    const [view,go]=R.useState(()=>new URLSearchParams(location.search).get('view')==='collections'?'collections':'overview');
     const [items,setItems]=R.useState(()=>read(localStorage,'collections',[]));
     const [folder,filter]=R.useState('');
     const [error,warn]=R.useState('');
@@ -897,7 +900,9 @@
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
     return h('main',{className:'container bt-library'},
-      h('h2',null,'Better Tag'),h(LibraryLinks),
+      h('h2',null,'Better Tag'),h(LibraryLinks,{collections:view==='collections'}),
+      view!=='collections'&&h(Manager,{t,items,view,go}),
+      h('div',{hidden:view!=='collections'},
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
       h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:'/scenes'},t('Scenes','Scènes')),
@@ -912,7 +917,7 @@
           if(prior&&confirm(t('Restore previous collections?','Restaurer les collections précédentes ?'))){save(prior);filter('');}
         },{disabled:!read(localStorage,'backup',null)})),
       error&&h('p',{role:'alert'},error),
-      h('div',{className:'bt-grid'},...items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1))).map(card)));
+      h('div',{className:'bt-grid'},...items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1))).map(card))));
   }
   api.register.route(route,Grid);
   api.patch.before('MainNavBar.MenuItems',props=>{
@@ -1108,7 +1113,7 @@
       return h('section',{className:'bt-collections'},
         h('div',{className:'bt-row'},
           h('strong',null,t('Smart collections','Collections intelligentes')),
-          h('a',{className:'btn btn-sm btn-primary bt-grid-link',href:route},t('Manage collections','Gérer les collections')),
+          h('a',{className:'btn btn-sm btn-primary bt-grid-link',href:route+'?view=collections'},t('Manage collections','Gérer les collections')),
           h('small',null,t('Opening a collection replaces the current filters. Exit restores them.',
             'Ouvrir une collection remplace les filtres actuels. Quitter les rétablit.')),
           h('label',null,t('Auto refresh','Actualisation'),
@@ -1250,6 +1255,7 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
+      !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
       !fold&&tab==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
       !fold&&tab==='storage'&&!draft.storage&&button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})),
@@ -1307,10 +1313,29 @@
     return h('span',{className:'bt-card-metrics'},fmt(item.minute)+(fr?' Mo/min':' MB/min')+
       ' · '+fmt(item.rate)+' Mb/s'+(item.saving>0?' · '+(fr?'Gain ≈ ':'Save ≈ ')+saving:''));
   }
+  function VideoTags({scene}){
+    const [all,expand]=R.useState(false);
+    const tags=scene.tags||[];
+    if(!tags.length)return null;
+    return h('div',{className:'bt-video-tags',onClick:e=>e.stopPropagation()},
+      ...(all?tags:tags.slice(0,5)).map(tag=>h('a',{key:tag.id,href:api.utils.NavUtils.makeTagScenesUrl(tag),
+        title:(french()?'Voir les scènes · ':'View scenes · ')+tag.name,
+        onClick:e=>{
+          if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){
+            write(sessionStorage,'size',null);write(sessionStorage,'period',null);
+          }
+        }},tag.name||'#'+tag.id)),
+      tags.length>5&&h('button',{type:'button',onClick:()=>expand(!all)},all?(french()?'Moins':'Less'):'+'+(tags.length-5)));
+  }
+  api.patch.after('ScenePlayer',(...args)=>{
+    const result=args.pop(),scene=args[0]?.scene;
+    if(!scene?.tags?.length||!/^\/scenes\/\d+\/?$/.test(location.pathname))return result;
+    return h(R.Fragment,null,result,h(VideoTags,{key:scene.id,scene}));
+  });
   api.patch.after('SceneCard.Details',(...args)=>{
     const result=args.pop();
     return /^\/scenes\/?$/.test(location.pathname)?
-      h(R.Fragment,null,result,h(CardMetrics,{id:args[0].scene.id})):result;
+      h(R.Fragment,null,result,h(CardMetrics,{id:args[0].scene.id}),h(VideoTags,{scene:args[0].scene})):result;
   });
   const dateQuery=A.gql`query BetterTagCardDates($ids:[ID!]){
     findScenes(ids:$ids){scenes{id created_at}}

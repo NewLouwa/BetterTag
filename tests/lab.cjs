@@ -32,6 +32,11 @@ let browser,page;
  for(let i=0;i<80;i++){if(server.exitCode!==null)throw Error('exit '+server.exitCode);try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
+ if(process.env.BT_MANAGER_ONLY==='1'){
+   browser=await chromium.launch({channel:'msedge',headless:true});
+   page=await browser.newPage({viewport:{width:1450,height:900}});
+   return await require('./manage.cjs')({page,gql,url,wait});
+ }
  const job=(await gql('mutation($i:ScanMetadataInput!){metadataScan(input:$i)}',{i:{paths:[dir('media')],scanGenerateCovers:false,scanGeneratePreviews:false,scanGeneratePhashes:false,scanGenerateSprites:false}})).metadataScan;
  for(let i=0;i<600;i++){await wait(200);const j=(await gql('{findJob(input:{id:"'+job+'"}){status}}')).findJob;if(!j||j.status==='FINISHED')break;}
  const read=async()=> (await gql('{findScenes(filter:{per_page:-1}){scenes{id files{id basename size}}}}')).findScenes.scenes;
@@ -395,7 +400,7 @@ let browser,page;
    document.dispatchEvent(new Event('visibilitychange'));
  });
  await panel.getByText(/· 23 scènes/).waitFor();
- await page.goto(url+'/plugins/better-tag');
+ await page.goto(url+'/plugins/better-tag?view=collections');
  await page.getByText(/\+1 nouveauté/).click();
  await page.reload();
  await page.locator('.bt-launch').click();
@@ -461,7 +466,7 @@ let browser,page;
  const encrypted=JSON.stringify((await gql('{configuration{plugins(include:["BetterTag"])}}')).configuration.plugins);
  assert(!encrypted.includes(code)&&!encrypted.includes('Storage + score'));
  const peer=await browser.newPage();
- await peer.goto(url+'/plugins/better-tag');
+ await peer.goto(url+'/plugins/better-tag?view=collections');
  await wait(1000);await peer.keyboard.press('Escape');await wait(300);
  if(await peer.locator('.modal.show').count())await peer.locator('.modal.show button').last().click();
  await peer.locator('.bt-code').fill('0'.repeat(64));
@@ -503,6 +508,16 @@ let browser,page;
  await page.locator('.bt-library-links a[href="/scenes"]').click();
  await page.locator('.bt-tags').waitFor();
  console.log('PASS single menu entry, native tag management and tag weights');
+ const playable=rows.find(r=>r.files.length&&assigned.find(x=>x.id===r.id).tag_ids.includes(a));
+ await page.goto(url+'/scenes/'+playable.id);
+ const linked=page.locator('.scene-player-container .bt-video-tags a').filter({hasText:'Forest'}).first();
+ await linked.waitFor({timeout:10000});
+ await linked.click();
+ await page.locator('.bt-size').waitFor();
+ await page.locator('.scene-card .bt-video-tags a').filter({hasText:'Forest'}).first().waitFor();
+ assert.equal(new URL(page.url()).pathname,'/scenes');
+ assert((await ids()).every(id=>assigned.find(x=>x.id===id).tag_ids.includes(a)));
+ console.log('PASS player tag opens filtered native scene list');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{

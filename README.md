@@ -1,4 +1,4 @@
-# Better Tag 0.7.1
+# Better Tag 0.8.0
 
 [Français](fr/README.md)
 
@@ -6,7 +6,25 @@ A browser plugin for the main Stash Scenes list. Tested on an isolated Windows i
 
 ## Navigation
 
-Better Tag takes the place of Tags in the Stash menu. Open **Better Tag** for Collections, **Manage tags** for the native editor or **Tag weights** for the ranking panel in Scenes. Existing links to `/tags` and the native **G T** shortcut still work. Refresh open tabs after updating.
+Better Tag replaces the Tags menu entry. Open **Management** for the dashboard, **Collections** for saved smart filters, **Manage tags** for native Stash tools and **Tag weights** for ranking. Native `/tags` links and **G T** stay available. Refresh open tabs after updating.
+
+## Tag management
+
+- Click a tag below the player or on a Scenes card to open the native Scenes list for that exact tag. The first five are visible. Expand the remaining tags with **+N**. A regular click starts a new view and clears the previous Better Tag filter state for this tab. The tags displayed in the native details panel remain available.
+- Overview reads indexed tags in batches. Counts include scenes, markers, images, galleries, performers, studios and groups. Browse favorites, recent tags, common tags and scene coverage. Use **Refresh** after external edits. Cleanup includes missing metadata, rare and unused tags, conflicts, unusual names and hierarchy checks. No cleanup runs automatically.
+- Select tags to change favorites, name, description, aliases or parents. Use `{name}` for batch renaming or alias templates. Export the selection or current results in CSV or JSON. The files can contain private metadata.
+- Duplicates uses spelling, punctuation, simple English plurals, aliases and a small set of variants and translations. Scores are heuristic. Review direct scene overlap, aliases and hierarchy before merging. Ignore suggestions temporarily or hide them in this browser. You can also compare two arbitrary tags or merge a selection into an explicit destination. Native merge turns source names into aliases.
+- In Hierarchy, drop a tag onto a parent to add a link, or use the selection controls to add or remove parents. Existing parents remain. A multi-parent tag is displayed once with all parent names. Σ counts scenes including descendants on demand. The scene link lists direct matches.
+- Statistics reads direct matches on demand. It counts unique indexed files for size, duration and resolution. Charts cover associated tags and new scenes by month. Watch percentage uses the shared Stash play count.
+- From Scenes, select cards, open **Edit tags** and preview an addition, removal or replacement. Other tags stay in place. Operations write one item at a time with a pause every ten items. Stop prevents later changes. Earlier changes remain.
+
+### Before editing
+
+All edits need a preview and confirmation. Stash has no atomic comparison across an entire batch. Avoid concurrent editors. A detected change stops the batch. **History** stores the last 20 operations locally in this browser, including private metadata. Restore reviews successful tag edits and scene associations and checks their current values and update timestamps. Reload after network errors and check Stash before retrying. Browser storage limits apply.
+
+**Merges and deletions are permanent. Back up Stash first.** A JSON snapshot is offered before the first write. It cannot restore original IDs, images or every relationship. Merge keeps destination image and custom fields. Source tags with parents or children are blocked. Only unlinked tags without hierarchy can be deleted here. Local Better Tag collection and shortcut references are checked, but other browsers, external tools and native saved searches cannot all be checked. Review those separately. No background process edits tags or media.
+
+For isolated management tests set `BT_MANAGER_ONLY=1` when running the browser test below. The manager tests create, merge, edit and delete synthetic tags in the disposable database.
 
 ## Collection library
 
@@ -28,7 +46,7 @@ In Scenes, **Filters**, **Advanced**, **Tag weights**, **Storage** and **Collect
 
 ## Install
 
-Extract the BetterTag folder containing BetterTag.yml, better-tag.js and better-tag.css into the Stash plugins directory. Reload plugins in Stash, then refresh the browser. Disable Better Tag and refresh to revert. No external service, API key or build required.
+Extract the BetterTag folder containing BetterTag.yml, tag-manager.js, better-tag.js and better-tag.css into the Stash plugins directory. Reload plugins in Stash, then refresh the browser. Disable Better Tag and refresh to revert. No external service, API key or build required.
 
 ## Use
 
@@ -95,4 +113,4 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.1) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.8.0) into a new BetterTag directory inside plugins. Use only one installation method.

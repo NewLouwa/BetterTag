@@ -83,3 +83,25 @@
 .bt-mode-row .bt-mode { max-width:80% }
 .bt-video .bt-row button { white-space:normal }
 @media(max-width:600px) { .bt-rule { border-bottom:1px solid rgba(140,155,168,.3); padding-bottom:.45rem } .bt-size .bt-rule .bt-field { flex:1 1 60%; min-width:7rem } }
+.bt-video-tags { display:flex; flex-wrap:wrap; gap:.3rem; padding:.35rem 0; position:relative; z-index:2; max-width:100% }
+.bt-video-tags a,.bt-video-tags button { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:inherit; font-size:.78rem; padding:.15rem .45rem; border:1px solid rgba(140,165,190,.4); border-radius:1rem; background:rgba(140,165,190,.13) }
+.bt-video-tags a:hover,.bt-video-tags button:hover { color:white; background:var(--primary,#137bb0); text-decoration:none }
+.btm { width:100%; min-width:0; margin:.6rem 0; font-size:.92rem }
+.btm fieldset { min-width:0; border:0; margin:0; padding:0 }
+.btm-row,.btm-line { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.5rem 0; min-width:0 }
+.btm .btm-row .form-control,.btm input[type=number] { width:auto; min-width:0; max-width:min(100%,19rem) }
+.btm .btm-row .btm-search { flex:1 1 11rem }
+.btm-line { border-top:1px solid rgba(140,155,168,.24); padding:.5rem 0 0; overflow-wrap:anywhere }
+.btm-line>* { max-width:100% }
+.btm-name { flex:1 1 8rem; color:inherit; font-weight:600 }
+.btm-line small { flex:1 1 9rem; opacity:.8 }
+.btm-box,.btm-metric { min-width:0; padding:.85rem; border:1px solid rgba(140,155,168,.3); border-radius:.55rem; background:rgba(140,155,168,.055); margin:.7rem 0; overflow-wrap:anywhere }
+.btm-box h5 { margin-top:.4rem }
+.btm-columns,.btm-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr)); gap:.65rem }
+.btm-numbers { grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)) }
+.btm-metric strong { display:block; font-size:1.55rem; font-variant-numeric:tabular-nums }
+.btm-scroll { max-height:16rem; overflow:auto }
+.btm-bar { display:grid; grid-template-columns:minmax(5rem,1fr) 2fr 3rem; align-items:center; gap:.55rem }
+.btm-bar progress { width:100% }
+.btm-report:not(:empty) { border-left:3px solid var(--primary,#137bb0); padding-left:.75rem }
+.btm .btm-commit { background:var(--primary,#137bb0) }

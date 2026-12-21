@@ -1,0 +1,87 @@
+// Called only by lab.cjs against its freshly initialized loopback instance.
+const assert=require('node:assert/strict');
+module.exports=async function testManager({page,gql,url,wait}){
+ const tag=async(name,parent_ids=[])=> (await gql('mutation($i:TagCreateInput!){tagCreate(input:$i){id}}',{i:{name,parent_ids}})).tagCreate.id;
+ const a=await tag('Outdoor'), b=await tag('Outdoors'), c=await tag('Summer'),d=await tag('Daylight',[c]),unused=await tag('123457');
+ const create=async(title,tag_ids)=>(await gql('mutation($i:SceneCreateInput!){sceneCreate(input:$i){id}}',{i:{title,tag_ids}})).sceneCreate.id;
+ const extraTag=await tag('Second addition');
+ const first=await create('One',[a,c]);await create('Two',[a,b]);await create('Three',[b]);await create('No tags',[]);
+ const errors=[];
+ page.on('pageerror',e=>{errors.push(e.message);console.log('JS',e.message);});
+ page.on('response',async r=>{
+  if(r.url().endsWith('graphql')&&r.request().postData()?.includes(' BT')){
+   try{const json=await r.json();if(json.errors)console.log('GraphQL',JSON.stringify(json.errors).slice(0,350));}catch{}
+  }
+ });
+ page.setDefaultTimeout(5500);
+ const hub=url+'/plugins/better-tag';
+ await page.goto(hub);await wait(850);await page.keyboard.press('Escape');await wait(300);
+ if(await page.locator('.modal.show').count())await page.locator('.modal.show button').last().click();
+ const click=s=>page.locator(s).first().click();
+ const ready=async()=>{await page.locator('.btm-numbers').first().waitFor();await wait(300);};
+ const apply=async()=>{
+  page.once('dialog',d=>d.accept());await click('.btm-commit');
+  await page.getByText('1 / 1 applied',{exact:true}).waitFor();await wait(450);
+ };
+ const info=async id=>(await gql('query($id:ID!){findTag(id:$id){id name aliases favorite parents{id} scene_count}}',{id})).findTag;
+ await ready();
+ console.log('dashboard',await page.locator('.btm-numbers').innerText());
+ assert.equal(await page.locator('.btm [role=alert]').count(),0);
+ await page.screenshot({path:'overview080.png'});
+ await click('.btm-tags');
+ await page.getByRole('checkbox',{name:'Outdoor',exact:true}).check();
+ await click('.btm-preview');assert.equal((await info(a)).favorite,false);
+ await apply();assert.equal((await info(a)).favorite,true);
+ await click('.btm-history');await click('.btm-restore');await apply();assert.equal((await info(a)).favorite,false);
+ console.log('PASS favorite, preview and guarded undo');
+ await click('.btm-tree');
+ await page.getByRole('checkbox',{name:'Summer',exact:true}).check();
+ await page.getByLabel('Parent',{exact:true}).selectOption(d);
+ await page.getByText('Add parent',{exact:true}).click();
+ await page.getByText(/Blocked by links/).waitFor();
+ await page.getByLabel('Parent',{exact:true}).selectOption(a);
+ await page.getByText('Add parent',{exact:true}).click();await apply();
+ assert.equal((await info(c)).parents[0].id,a);
+ await click('.btm-history');await click('.btm-restore');await apply();
+ await click('.btm-duplicates');await click('.btm-compare');
+ await page.getByText(/1 shared scenes/).waitFor();
+ await click('.btm-merge');await apply();
+ const survivor=await info(b);assert.equal(survivor.scene_count,3);assert(survivor.aliases.includes('Outdoor'));
+ console.log('PASS cycle blocked, hierarchy change, native merge and aliases');
+ await click('.btm-clean');await page.getByRole('checkbox',{name:'123457'}).check();
+ await page.locator('.btm-action').selectOption('delete');await click('.btm-preview');await apply();
+ assert.equal(await info(unused),null);
+ await click('.btm-stats');await page.locator('.btm-subject').selectOption(b);
+ await page.getByText('Files by resolution').waitFor();
+ await click('.btm-open');await page.locator('.bt-video-tags a').first().waitFor();
+ await page.locator('.bt-video-tags a').filter({hasText:'Summer'}).first().click();
+ await page.waitForFunction(()=>document.querySelectorAll('.scene-card').length===1);
+ assert.equal(await page.locator('.bt-video-tags a').count(),2);
+ console.log('PASS unused tag deletion, stats and clickable scene tags');
+ await page.locator('.scene-card input[type=checkbox]').first().check({force:true});
+ await click('.btm-scenes');await page.locator('.btm-target').selectOption(d);
+ await page.locator('.btm-extra').selectOption(extraTag);
+ await click('.btm-preview');await apply();
+ const scene=async()=> (await gql('query($id:ID!){findScene(id:$id){tags{id}}}',{id:first})).findScene.tags.map(x=>x.id);
+ assert((await scene()).includes(d));assert((await scene()).includes(c));assert((await scene()).includes(extraTag));
+ await page.goto(hub);await ready();await click('.btm-history');await click('.btm-restore');await apply();
+ assert(!(await scene()).includes(d));assert(!(await scene()).includes(extraTag));
+ console.log('PASS selected scenes, preserving other tags and restoring associations');
+ const group=await tag('Keep');await tag('Source A');await tag('Source B');
+ await page.reload();await ready();await click('.btm-tags');
+ for(const name of ['Keep','Source A','Source B'])await page.getByRole('checkbox',{name,exact:true}).check();
+ await page.locator('.btm-action').selectOption('merge');await page.locator('.btm-param').selectOption(group);
+ await click('.btm-preview');await apply();
+ assert.deepEqual((await info(group)).aliases.sort(),['Source A','Source B']);
+ await page.getByRole('checkbox',{name:'Keep',exact:true}).check();
+ await page.locator('.btm-action').selectOption('rename');await page.locator('.btm-param').fill('Review');
+ await click('.btm-preview');
+ await gql('mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}',{i:{id:group,name:'Edited elsewhere'}});
+ page.once('dialog',d=>d.accept());await click('.btm-commit');
+ await page.getByText(/Changed since preview/).waitFor();
+ assert.equal((await info(group)).name,'Edited elsewhere');
+ await page.setViewportSize({width:390,height:844});await wait(300);
+ assert(await page.locator('.btm').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ console.log('PASS group merge, stale preview guard and mobile');
+ assert.deepEqual(errors,[]);
+};

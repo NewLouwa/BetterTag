@@ -211,3 +211,35 @@ test('advanced rules survive a JSON round trip and filter before pagination',()=
  const view=select(rows,storageOptions(JSON.parse(JSON.stringify(draft))),{page:2,per_page:1});
  assert.equal(view.count,3);assert.deepEqual(view.ids,[3]);
 });
+const manager=require('../BetterTag/tag-manager.js');
+test('duplicate hints explain normalization, plurals, aliases and dictionary matches',()=>{
+ const names=['Île-bleue','ile bleue','Outdoor','Outdoors','French','Français','Water','Beach','7','8'];
+ const tags=names.map((name,i)=>({name,id:String(i),aliases:i===7?['Water']:[]}));
+ assert.deepEqual(manager.duplicatePairs(tags).map(p=>p.reason).sort(),['alias','plural','spelling','variant']);
+});
+test('hierarchy catches cycles, multiple parents and redundant links',()=>{
+ const tags=[[],[0],[0,1],[4],[3]].map((parents,id)=>({id,parents:parents.map(id=>({id}))}));
+ const graph=manager.treeFlags(tags);
+ assert(graph.redundant(tags[2]));assert(graph.cycle(tags[3]));assert(!graph.cycle(tags[1]));
+});
+test('scene tag changes preserve unrelated tags and never add duplicates',()=>{
+ const ids=['1','3'];
+ assert.deepEqual(manager.sceneTags(ids,'add','','1'),ids);
+ assert.deepEqual(manager.sceneTags(ids,'add','',['2','3','4']),['1','2','3','4']);
+ assert.deepEqual(manager.sceneTags(ids,'remove',['1','3'],''),[]);
+ assert.deepEqual(manager.sceneTags(ids,'replace','2','4'),ids);
+ assert.deepEqual(manager.sceneTags(ids,'replace','3','1'),['1']);
+ assert.deepEqual(manager.sceneTags(ids,'remove','1',''),['3']);
+});
+test('tag metrics count shared files once, distinct people and plays',()=>{
+ const row={created_at:'2026-01-01',tags:[{id:'a',name:'A'},{id:'b',name:'B'}],performers:[{id:'1'}],
+   studio:{id:'3'},files:[{id:'1',height:1080,width:1920,size:20,duration:90}]};
+ const result=manager.aggregate([row,{...row,play_count:2}],'a');
+ assert.equal(result.bytes,20);assert.equal(result.seconds,90);assert.equal(result.people,1);
+ assert.equal(result.played,1);assert.deepEqual(result.related,[['B',2]]);
+});
+test('unused tag protection covers seven content categories and both directions of hierarchy',()=>{
+ const row={parents:[],children:[],scene_count:0,scene_marker_count:0,image_count:0,gallery_count:0,studio_count:0,performer_count:0,group_count:0};
+ assert(manager.bare(row));assert(!manager.bare({...row,children:[{id:2}]}));
+ for(const field of Object.keys(row).filter(k=>k.endsWith('_count')))assert(!manager.bare({...row,[field]:1}));
+});

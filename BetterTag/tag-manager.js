@@ -1,0 +1,553 @@
+// Better Tag management. No network activity until a view is opened.
+(function(){
+  'use strict';
+  const unique=xs=>Array.from(new Set(xs));
+  const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  const plain=s=>norm(s).replace(/[^\p{L}\p{N}]+/gu,'');
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const counts=['scene','scene_marker','image','gallery','performer','studio','group'];
+  const unused=t=>counts.every(k=>t[k+'_count']===0);
+  const bare=t=>unused(t)&&!t.parents.length&&!t.children.length;
+  const sorted=a=>unique(a).sort();
+  const ids=arr=>sorted(arr.map(x=>x.id));
+  function duplicatePairs(tags){
+    const buckets=new Map(),result=new Map();
+    const dictionary={francais:'french',anglais:'english',allemand:'german',espagnol:'spanish',italien:'italian',japonais:'japanese',exterieur:'outdoor','4kuhd':'4k',pointofview:'pov'};
+    function group(tag,key,score,reason){
+      if(!key)return;
+      const members=buckets.get(key)||[];
+      for(const other of members){
+        if(other.tag.id===tag.id)continue;
+        const pair=sorted([tag.id,other.tag.id]).join('-');
+        const confidence=Math.min(score,other.score);
+        if((result.get(pair)?.score||0)>=confidence)continue;
+        result.set(pair,{a:other.tag,b:tag,key:pair,score:confidence,reason:score<=other.score?reason:other.reason});
+      }
+      members.push({tag,score,reason});buckets.set(key,members);
+    }
+    for(const t of tags){
+      const n=plain(t.name);
+      group(t,n,98,'spelling');
+      if(n.length>4&&n.endsWith('s')&&!n.endsWith('ss'))group(t,n.slice(0,-1),84,'plural');
+      if(Object.hasOwn(dictionary,n))group(t,dictionary[n],80,'variant');
+      for(const alias of t.aliases)group(t,plain(alias),94,'alias');
+    }
+    return [...result.values()].sort((a,b)=>b.score-a.score);
+  }
+  function ancestors(map,id){
+    const visited=new Set(),queue=[id];
+    while(queue.length){
+      const current=queue.pop();
+      for(const p of map.get(current)?.parents||[])if(!visited.has(p.id)){visited.add(p.id);queue.push(p.id);}
+    }
+    return visited;
+  }
+  function treeFlags(tags){
+    const map=new Map(tags.map(t=>[t.id,t])),all=new Map(tags.map(t=>[t.id,ancestors(map,t.id)]));
+    return {all,cycle:t=>all.get(t.id).has(t.id),redundant:t=>t.parents.some(p=>t.parents.some(q=>q.id!==p.id&&all.get(q.id)?.has(p.id)))};
+  }
+  function sceneTags(before,action,from,to){
+    if(action==='add')return sorted(before.concat(to));
+    if(action==='remove')return before.filter(id=>![].concat(from).includes(id));
+    if(action==='replace')return sorted(before.map(id=>id===from?to:id));
+    throw Error('invalid');
+  }
+  function aggregate(rows,id){
+    const studios=new Set(),people=new Set(),files=new Map(),other=new Map(),months={},quality={};
+    let played=0,missing=0,seconds=0,bytes=0;
+    for(const s of rows){
+      if(s.studio)studios.add(s.studio.id);
+      for(const p of s.performers)people.add(p.id);
+      if(s.play_count>0)played++;
+      const m=s.created_at.slice(0,7);months[m]=(months[m]||0)+1;
+      for(const tag of s.tags)if(tag.id!==id)other.set(tag.name,(other.get(tag.name)||0)+1);
+      for(const f of s.files)files.set(f.id,f);
+    }
+    for(const f of files.values()){
+      if(f.size==null)missing++;else bytes+=Number(f.size);
+      seconds+=f.duration||0;
+      const px=Math.min(f.height,f.width);
+      const k=!px?'?':px>=2160?'4K+':px>=1080?'1080p':px>=720?'720p':'SD';
+      quality[k]=(quality[k]||0)+1;
+    }
+    return {count:rows.length,studios:studios.size,people:people.size,played,bytes,missing,seconds,quality,months,
+      related:[...other].sort((a,b)=>b[1]-a[1]).slice(0,12)};
+  }
+  if(typeof window==='undefined'){module.exports={duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset}){
+    const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
+    const fields=base+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
+    const sceneFields='id tags{id} updated_at';
+    const metadata=' sort_name ignore_auto_tag stash_ids{endpoint stash_id} custom_fields';
+    const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
+    const state=t=>({name:t.name,aliases:sorted(t.aliases),parent_ids:ids(t.parents),favorite:t.favorite,description:t.description||''});
+    const snapshot=t=>({...state(t),updated_at:t.updated_at,children:ids(t.children),uses:counts.map(k=>t[k+'_count'])});
+    const sceneState=s=>({tag_ids:ids(s.tags)});
+    async function getTags(light=false,progress=()=>{}){
+      const rows=[],seen=new Set();
+      for(let page=1;;page++){
+        const r=(await request('query BTManage($filter:FindFilterType!){findTags(filter:$filter){count tags{'+(light?'id name aliases':fields)+'}}}',
+          {filter:{page,per_page:light?500:100,sort:'id',direction:'ASC'}})).findTags;
+        if(!r.tags.length&&rows.length<r.count)throw Error('stale');
+        for(const tag of r.tags){if(seen.has(tag.id))throw Error('stale');seen.add(tag.id);rows.push(tag);}
+        if(progress(rows.length,r.count)===false)throw Error('stop');
+        if(rows.length>=r.count)return rows.sort((a,b)=>a.name.localeCompare(b.name));
+      }
+    }
+    async function tagById(id){
+      const tag=(await request('query BTTag($id:ID!){findTag(id:$id){'+fields+metadata+'}}',{id})).findTag;
+      if(!tag)throw Error('stale');return tag;
+    }
+    async function scenesFor(id,depth=0,stats=false){
+      const all=[];
+      for(let page=1;;page++){
+        const r=(await request('query BTStats($filter:FindFilterType!,$criteria:SceneFilterType!){findScenes(filter:$filter,scene_filter:$criteria){count scenes{id '+
+          (stats?'created_at play_count studio{id} performers{id} tags{id name} files{id size width height duration}':'')+'}}}',
+          {filter:{page,per_page:300,sort:'id',direction:'ASC'},criteria:{tags:{value:[id],modifier:'INCLUDES',depth}}})).findScenes;
+        all.push(...r.scenes);if(all.length===r.count)break;
+        if(!r.scenes.length||all.length>r.count)throw Error('stale');
+      }
+      if(ids(all).length!==all.length)throw Error('stale');
+      return all;
+    }
+    async function sceneBatch(list){
+      const all=[];
+      for(let i=0;i<list.length;i+=100){
+        const part=list.slice(i,i+100);
+        const rows=(await request('query BTSelection($ids:[ID!]!){findScenes(ids:$ids,filter:{per_page:-1}){scenes{'+sceneFields+'}}}',{ids:part})).findScenes.scenes;
+        if(!same(ids(rows),sorted(part)))throw Error('stale');all.push(...rows);
+      }
+      return all;
+    }
+    function refs(id){
+      const collections=read(localStorage,'collections',[]),presets=read(localStorage,'presets',[]);
+      return [...collections,...presets].filter(x=>{
+        if(x.draft?.ranking?.slots?.some(slot=>slot.id===id))return true;
+        function visit(v,inside=false){
+          if(!v||typeof v!=='object')return inside&&String(v)===id;
+          return Object.entries(v).some(([k,o])=>visit(o,inside||/tags?$/i.test(k)));
+        }
+        return visit(x.native);
+      }).map(x=>x.name);
+    }
+    function download(name,data,csv=false){
+      const url=URL.createObjectURL(new Blob([csv?data:JSON.stringify(data,null,2)],{type:csv?'text/csv;charset=utf-8':'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='BetterTag-'+name+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+    function exportTags(list){
+      const cell=value=>{
+        const text=String(value??'');
+        return '"'+(/^[\s]*[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"';
+      };
+      const rows=list.map(t=>[t.id,t.name,t.description,t.aliases.join(' | '),ids(t.parents).join('|'),t.favorite,...counts.map(k=>t[k+'_count'])]);
+      download('tags','\uFEFF'+[['id','name','description','aliases','parents','favorite',...counts],...rows].map(r=>r.map(cell).join(',')).join('\r\n'),true);
+    }
+    const btn=(label,onClick,cls='',disabled=false)=>h('button',{type:'button',className:'btn btn-sm btn-secondary '+cls,onClick,disabled},label);
+    const row=(...parts)=>h('div',{className:'btm-row'},...parts);
+    const select=(value,fn,options,label,cls='')=>h('select',{className:'form-control form-control-sm '+cls,'aria-label':label,value,onChange:e=>fn(e.target.value)},
+      ...options.map(([k,v])=>h('option',{key:k,value:k},v)));
+    const textBox=(value,fn,label,cls='')=>h('input',{className:'form-control form-control-sm '+cls,value,placeholder:label,'aria-label':label,onChange:e=>fn(e.target.value)});
+    const panel=(...parts)=>h('div',{className:'btm-box'},...parts);
+    const options=(tags,label)=>[['',label],...tags.map(t=>[t.id,t.name])];
+    const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
+    const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
+    function readHistory(){return read(localStorage,'operations',[]);}
+    function journal(op){
+      const prior=readHistory().filter(x=>x.key!==op.key);
+      if(!write(localStorage,'operations',[op,...prior].slice(0,20)))throw Error('quota');
+    }
+    async function applyOne(kind,c){
+      const scene=kind==='scene';
+      const now=scene?(await sceneBatch([c.id]))[0]:await tagById(c.id);
+      if(now.updated_at!==c.stamp||!same(pick(scene?sceneState(now):state(now),Object.keys(c.before)),c.before))throw Error('stale');
+      if(kind==='delete'||kind==='merge'){
+        if(!same(snapshot(now),c.guard)||refs(c.id).length)throw Error('stale');
+        if(kind==='delete'){
+          if(!bare(now))throw Error('unsafe');
+          if(!(await request('mutation BTDelete($id:ID!){tagDestroy(input:{id:$id})}',{id:c.id})).tagDestroy)throw Error();
+        }else{
+          const sources=[now];
+          for(const extra of c.extra||[]){
+            const fresh=await tagById(extra.id);
+            if(!same(snapshot(fresh),snapshot(extra))||fresh.parents.length||fresh.children.length||refs(extra.id).length)throw Error('stale');
+            sources.push(fresh);
+          }
+          const dst=await tagById(c.target);
+          if(!same(snapshot(dst),c.destGuard)||now.parents.length||now.children.length)throw Error('stale');
+          const merged=await request('mutation BTMerge($input:TagsMergeInput!){tagsMerge(input:$input){id}}',
+            {input:{source:sources.map(x=>x.id),destination:dst.id,values:{id:dst.id,favorite:dst.favorite||sources.some(x=>x.favorite),description:dst.description||sources.find(x=>x.description)?.description||''}}});
+          if(merged.tagsMerge?.id!==dst.id)throw Error();
+        }
+        return;
+      }
+      const input={id:c.id,...c.after};
+      const updated=scene?(await request('mutation BTScene($input:SceneUpdateInput!){sceneUpdate(input:$input){'+sceneFields+'}}',{input})).sceneUpdate:
+        (await request('mutation BTEdit($input:TagUpdateInput!){tagUpdate(input:$input){'+base+'}}',{input})).tagUpdate;
+      if(!updated||!same(pick(scene?sceneState(updated):state(updated),Object.keys(c.after)),c.after))throw Error('stale');
+      c.done=updated.updated_at;
+    }
+    function useActions(t,onFinish){
+      const [plan,preview]=R.useState(null),[notice,say]=R.useState(''),[working,lock]=R.useState(false);
+      const stop=R.useRef(false),running=R.useRef(false);
+      R.useEffect(()=>()=>{stop.current=true;},[]);
+      function message(e){return ({
+        stale:t('Changed since preview. Reload and review.','Données modifiées. Recharge et vérifie.'),
+        unsafe:t('Blocked by links, hierarchy or local saved rules.','Opération bloquée par des liens, la hiérarchie ou des règles enregistrées.'),
+        invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
+        quota:t('Local history full. Export your history before continuing.','Historique local plein. Exporte ton historique avant de continuer.'),
+        stop:t('Stopped','Arrêt demandé')
+      })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.');}
+      async function run(fn){
+        if(running.current)return;
+        running.current=true;stop.current=false;lock(true);say('');
+        try{await fn();}catch(e){say(message(e));}finally{running.current=false;lock(false);}
+      }
+      function propose(kind,changes,total=changes.length,detail=''){
+        const edits=changes.filter(c=>kind==='merge'||kind==='delete'||!same(c.before,c.after));
+        if(!edits.length){say(t('No changes needed','Aucune modification nécessaire'));preview(null);return;}
+        preview({kind,changes:edits,total,detail});
+      }
+      function restore(op){
+        const changes=op.changes.filter(x=>x.done).map(c=>({...c,before:c.after,after:c.before,stamp:c.done,done:null}));
+        propose(op.kind,changes,changes.length,t('Restore previous values','Restaurer les valeurs précédentes'));
+      }
+      const irreversible=['delete','merge'].includes(plan?.kind);
+      function commit(){
+        if(!plan||running.current)return;
+        if(!confirm(irreversible?t('Permanent operation. Have you backed up Stash? Continue?','Opération définitive. As-tu sauvegardé Stash ? Continuer ?'):
+          t('Apply these changes to Stash?','Appliquer ces modifications à Stash ?')))return;
+        run(async()=>{
+          const op={...plan,key:Date.now()+'-'+Math.random(),at:Date.now(),changes:plan.changes.map(c=>({...c}))};
+          journal(op);
+          if(irreversible)download('backup-'+op.at,op);
+          preview(null);
+          let n=0,error='';
+          try{
+            for(const c of op.changes){
+              if(stop.current)break;
+              await applyOne(op.kind,c);n++;
+              c.applied=true;
+              journal(op);say(n+' / '+op.changes.length);
+              if(n%10===0)await new Promise(r=>setTimeout(r,150));
+            }
+          }catch(e){error=message(e);}
+          reset();
+          say(n+' / '+op.changes.length+' '+t('applied','appliquées')+' '+(stop.current?message(Error('stop')):error));
+          onFinish();
+        });
+      }
+      const report=h('div',{className:'btm-report'},
+        notice&&h('p',{role:'status'},notice),
+        working&&btn(t('Stop after current item','Arrêter après cet élément'),()=>stop.current=true),
+        plan&&panel(h('strong',null,t('Preview','Aperçu')+' · '+plan.changes.length+' / '+plan.total+' · '+plan.kind),
+          h('p',null,plan.detail),
+          irreversible&&h('p',{className:'text-warning'},t('Permanent. JSON metadata cannot restore IDs, images or links. Back up Stash first.',
+            'Définitif. Le JSON ne restaure ni les identifiants, ni les images, ni les liens. Sauvegarde Stash avant de continuer.')),
+          h('div',{className:'btm-scroll'},...plan.changes.map(c=>h('p',{key:c.id},h('b',null,c.label),' · ',
+            c.summary||JSON.stringify(c.before)+' → '+JSON.stringify(c.after)))),
+          row(btn(t('Apply changes','Appliquer les modifications'),commit,'btm-commit btn-primary',working),
+            btn(t('Cancel','Annuler'),()=>preview(null),'btm-cancel',working))));
+      return {run,propose,report,working,restore,say,plan,preview};
+    }
+    function SceneEditor({selected,t}){
+      const [tags,load]=R.useState(null),[mode,choose]=R.useState('add'),[from,source]=R.useState(''),[to,target]=R.useState('');
+      const [done,finish]=R.useState(false),[extra,more]=R.useState([]);
+      const a=useActions(t,()=>finish(true));
+      const list=sorted([...selected].map(String));
+      R.useEffect(()=>{a.preview(null);},[list.join(','),mode,from,to,extra]);
+      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(await getTags(true))),'btm-scenes'),a.report);
+      function prepare(){a.run(async()=>{
+        if(!list.length||mode!=='add'&&!from||mode!=='remove'&&!to||mode==='replace'&&from===to)throw Error('invalid');
+        const rows=await sceneBatch(list);
+        const names=new Map(tags.map(x=>[x.id,x.name]));
+        const render=values=>values.map(id=>names.get(id)||id).join(', ')||'—';
+        const changes=rows.map(s=>{
+          const before=ids(s.tags),after=sceneTags(before,mode,mode==='remove'?[from,...extra]:from,mode==='add'?[to,...extra]:to);
+          return {...change(s,{tag_ids:before},{tag_ids:after}),summary:render(before)+' → '+render(after)};
+        });
+        a.propose('scene',changes,rows.length);
+      });}
+      return h('section',{className:'btm btm-scenes-editor'},
+        tags&&row(h('strong',null,t('Selected scenes','Scènes sélectionnées')+' · '+list.length),
+          select(mode,v=>{choose(v);more([]);source('');target('');},[['add',t('Add','Ajouter')],['remove',t('Remove','Retirer')],['replace',t('Replace','Remplacer')]],'Action','btm-action'),
+          mode!=='add'&&select(from,source,options(tags,t('Current tag','Tag actuel')),'Source','btm-source'),
+          mode!=='remove'&&select(to,target,options(tags,t('New tag','Nouveau tag')),'Destination','btm-target'),
+          mode!=='replace'&&(from||to)&&select('',id=>{if(id)more(unique([...extra,id]));},
+            options(tags.filter(x=>x.id!==(from||to)&&!extra.includes(x.id)),t('+ Another tag','+ Autre tag')),t('Additional tags','Tags supplémentaires'),'btm-extra'),
+          ...extra.map(id=>h('button',{type:'button',key:id,className:'btn btn-secondary btn-sm',onClick:()=>more(extra.filter(x=>x!==id))},tags.find(x=>x.id===id)?.name+' ×')),
+          btn(t('Preview','Aperçu'),prepare,'btm-preview',a.working),btn(t('Close','Fermer'),()=>{load(null);a.preview(null);},'',a.working)),
+        a.report,done&&btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()));
+    }
+    function Manager({t,items,view,go}){
+      const [tags,setTags]=R.useState([]),[progress,tick]=R.useState('…'),[refresh,reload]=R.useState(0);
+      const [summary,overview]=R.useState(null),[query,search]=R.useState(''),[issue,filter]=R.useState('all');
+      const [limit,more]=R.useState(40),[rare,threshold]=R.useState(()=>read(localStorage,'rare',3));
+      const [selection,mark]=R.useState([]),[action,choose]=R.useState('favorite'),[value,enter]=R.useState('');
+      const [subject,focus]=R.useState(''),[stats,measure]=R.useState(null),[comparison,compare]=R.useState(null);
+      const [ignored,ignore]=R.useState(()=>read(localStorage,'ignored',[])),[skipped,skip]=R.useState([]);
+      const [countMap,branch]=R.useState({}),[error,fail]=R.useState(false);
+      const [collapsed,fold]=R.useState([]);
+      const [sort,order]=R.useState(()=>read(localStorage,'tagSort','name'));
+      const [target,dest]=R.useState(''),[drag,dragging]=R.useState('');
+      const actions=useActions(t,()=>{mark([]);compare(null);measure(null);branch({});reload(x=>x+1);});
+      const {run,propose,report,working,plan}=actions;
+      const fr=localStorage.getItem('betterTag.lang')==='fr';
+      const names={overview:t('Overview','Vue d’ensemble'),tags:t('Tags','Étiquettes'),clean:t('Cleanup','Nettoyage'),
+        duplicates:t('Duplicates','Doublons'),tree:t('Hierarchy','Hiérarchie'),stats:t('Statistics','Statistiques'),history:t('History','Historique')};
+      R.useEffect(()=>{
+        let live=true;fail(false);tick('…');
+        (async()=>{
+          const result=await getTags(false,(n,total)=>{if(live)tick(n+' / '+total);return live;});
+          if(!live)return;
+          setTags(result);tick('');
+          const d=await request('query BTOverview{all:findScenes(filter:{per_page:1}){count} empty:findScenes(filter:{per_page:1},scene_filter:{is_missing:"tags"}){count}}');
+          if(live)overview({all:d.all.count,empty:d.empty.count});
+        })().catch(()=>{if(live){fail(true);tick('');}});
+        return ()=>{live=false;};
+      },[refresh]);
+      R.useEffect(()=>{more(40);},[issue,query,view]);
+      const map=R.useMemo(()=>new Map(tags.map(x=>[x.id,x])),[tags]);
+      const graph=R.useMemo(()=>treeFlags(tags),[tags]);
+      const pairs=R.useMemo(()=>duplicatePairs(tags),[tags]);
+      const conflicts=R.useMemo(()=>new Set(pairs.filter(p=>p.reason==='alias').flatMap(p=>[p.a.id,p.b.id])),[pairs]);
+      const issues={
+        all:[t('All tags','Toutes'),()=>true],favorite:[t('Favorites','Favoris'),x=>x.favorite],
+        unused:[t('Unused','Inutilisées'),unused],rare:[t('Fewer scenes than','Moins de scènes que'),x=>x.scene_count<rare],
+        image:[t('No image','Sans image'),x=>!x.image_path||x.image_path.includes('default=true')],
+        description:[t('No description','Sans description'),x=>!x.description?.trim()],aliases:[t('No aliases','Sans alias'),x=>!x.aliases.length],
+        orphan:[t('No parent','Sans parent'),x=>!x.parents.length],alias:[t('Alias conflicts','Conflits d’alias'),x=>conflicts.has(x.id)],
+        odd:[t('Suspicious names','Noms suspects'),x=>x.name.trim()!==x.name||/\s{2,}|https?:|www\.|[<>\u0000-\u001f]/i.test(x.name)],
+        number:[t('Numeric names','Noms numériques'),x=>/^\d+$/.test(x.name)],long:[t('Long names (>60)','Noms longs (>60)'),x=>x.name.length>60],
+        cycle:[t('Cycles','Cycles'),graph.cycle],redundant:[t('Redundant parents','Parents redondants'),graph.redundant]
+      };
+      const found=x=>[x.name,...x.aliases].some(s=>norm(s).includes(norm(query)));
+      const filtered=tags.filter(x=>found(x)&&issues[issue][1](x));
+      if(sort==='count')filtered.sort((a,b)=>b.scene_count-a.scene_count);
+      if(sort==='new')filtered.sort((a,b)=>b.created_at.localeCompare(a.created_at));
+      const tagName=id=>map.get(id)?.name||'#'+id;
+      function pickView(name,filterKey='all'){
+        if(working||plan)return;
+        go(name);filter(filterKey);search('');mark([]);compare(null);enter('');dest('');actions.say('');
+      }
+      function showStats(x){
+        if(working||plan)return;
+        pickView('stats');focus(x.id);measure(null);
+        run(async()=>measure(aggregate(await scenesFor(x.id,0,true),x.id)));
+      }
+      const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',href:window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
+      function tagRow(x,checkbox=false){
+        return h('div',{className:'btm-line',key:x.id},
+          checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
+          btn(x.favorite?'★':'☆',()=>prepare([x.id],x.favorite?'unfavorite':'favorite'),'btm-star',working),
+          h('a',{className:'btm-name',href:'/tags/'+x.id},x.name),
+          x.aliases.length>0&&h('small',null,x.aliases.join(' · ')),
+          scenesLink(x),btn(t('Stats','Stats'),()=>showStats(x),'btm-stats',working));
+      }
+      function prepare(list,mode,param=value){
+        run(async()=>{
+          if(!list.length)throw Error('invalid');
+          if(mode==='merge'){
+            if(list.length<2||!list.includes(param))throw Error('invalid');
+            const destination=await tagById(param),sources=[];
+            const links={},all=new Set();
+            for(const id of list){
+              const tag=id===param?destination:await tagById(id);
+              if(!same(snapshot(tag),snapshot(map.get(id))))throw Error('stale');
+              if(id!==param){
+                if(tag.parents.length||tag.children.length||refs(id).length)throw Error('unsafe');
+                sources.push(tag);
+              }
+              links[id]=ids(await scenesFor(id));
+              links[id].forEach(scene=>all.add(scene));
+            }
+            const [first,...extra]=sources;
+            return propose('merge',[{...change(first,{},{}),extra,target:param,guard:snapshot(first),destGuard:snapshot(destination),
+              summary:sources.map(x=>x.name).join(' + ')+' → '+destination.name,backup:{sources,destination,links}}],
+              1,all.size+t(' scenes after merging. Destination image and custom fields take priority.',
+                ' scènes après fusion. Image et champs personnalisés de la cible prioritaires.'));
+          }
+          const changes=[],names=new Set();
+          for(const id of list){
+            const x=map.get(id);
+            if(!x)throw Error('stale');
+            const before=state(x),v=param.trim();
+            let patch;
+            if(mode==='delete'){
+              if(!bare(x)||refs(id).length)throw Error('unsafe');
+              const tag=await tagById(id);
+              if(!same(snapshot(tag),snapshot(x)))throw Error('stale');
+              changes.push({...change(x,{},{}),guard:snapshot(x),backup:tag,summary:t('Delete permanently','Supprimer définitivement')});
+              continue;
+            }
+            if(mode==='favorite'||mode==='unfavorite')patch={favorite:mode==='favorite'};
+            else if(mode==='parent'||mode==='detach'){
+              if(!map.has(v)||mode==='parent'&&(v===id||graph.all.get(v).has(id)))throw Error('unsafe');
+              patch={parent_ids:mode==='parent'?sorted([...before.parent_ids,v]):before.parent_ids.filter(p=>p!==v)};
+            }else if(mode==='rename'){
+              const name=v.split('{name}').join(x.name).trim();
+              if(!name||names.has(norm(name))||tags.some(y=>y.id!==id&&[y.name,...y.aliases].map(norm).includes(norm(name))))throw Error('invalid');
+              names.add(norm(name));patch={name};
+            }else if(mode==='alias'){
+              const alias=v.split('{name}').join(x.name).trim();
+              if(!alias||names.has(norm(alias))||tags.some(y=>[y.name,...y.aliases].map(norm).includes(norm(alias))))throw Error('invalid');
+              names.add(norm(alias));patch={aliases:sorted([...before.aliases,alias])};
+            }else if(mode==='description')patch={description:v};
+            else throw Error('invalid');
+            const old=pick(before,Object.keys(patch));
+            changes.push({...change(x,old,patch),summary:mode==='parent'||mode==='detach'?
+              old.parent_ids.map(tagName).join(', ')+' → '+patch.parent_ids.map(tagName).join(', '):null});
+          }
+          propose(mode==='delete'?'delete':'tag',changes,list.length,mode);
+        });
+      }
+      function inspect(a,b){
+        if(!a||!b||a.id===b.id)return;
+        run(async()=>{
+          const left=await tagById(a.id),right=await tagById(b.id);
+          const one=ids(await scenesFor(a.id)),two=ids(await scenesFor(b.id));
+          const union=unique([...one,...two]).length;
+          compare({left,right,one,two,union,common:one.length+two.length-union,refs:refs(a.id)});
+        });
+      }
+      function merge(){
+        const {left,right,one,two}=comparison;
+        if(left.parents.length||left.children.length||refs(left.id).length)return actions.say(t('Resolve links first','Résous les liens avant la fusion'));
+        propose('merge',[{...change(left,{},{}),target:right.id,guard:snapshot(left),destGuard:snapshot(right),
+          summary:left.name+' → '+right.name,backup:{left,right,one,two}}],1,
+          t('The source disappears. Stash transfers names and aliases. The destination keeps its image and custom fields.',
+            'La source disparaît. Stash transfère les noms et alias. La cible conserve son image et ses champs personnalisés.'));
+      }
+      function comparisonBox(){
+        if(!comparison)return null;
+        const {left,right,union,common,refs:links}=comparison;
+        const blocked=left.parents.length||left.children.length||links.length;
+        return panel(h('h5',null,left.name+' → '+right.name),
+          ...[left,right].map(x=>h('p',{key:x.id},x.name+' · '+x.scene_count+' '+t('scenes','scènes')+' · '+x.aliases.join(', '),
+            h('br'),counts.map(k=>k+' '+x[k+'_count']).join(' · '),h('br'),
+            t('Parents','Parents')+' '+ids(x.parents).map(tagName).join(', ')+' · '+t('Children','Enfants')+' '+ids(x.children).map(tagName).join(', '))),
+          h('p',null,common+t(' shared scenes · ',' scènes communes · ')+union+t(' after merge',' après fusion')),
+          !!blocked&&h('p',{className:'text-warning'},t('Detach source hierarchy or update local rules first. ','Détache la hiérarchie source ou corrige les règles locales. ')+links.join(', ')),
+          row(btn(t('Reverse','Inverser'),()=>inspect(right,left),'',working),
+            btn(t('Review merge','Préparer la fusion'),merge,'btm-merge',!!blocked||working),
+            btn(t('Close','Fermer'),()=>compare(null))));
+      }
+      function table(){
+        const chosen=tags.filter(x=>selection.includes(x.id));
+        const list=chosen.length?chosen:filtered;
+        const modes=[['favorite',t('Favorite','Favori')],['unfavorite',t('Unfavorite','Retirer des favoris')],['rename',t('Rename','Renommer')],
+          ['alias',t('Add alias','Ajouter un alias')],['description','Description'],['parent',t('Add parent','Ajouter un parent')],
+          ['detach',t('Remove parent','Retirer un parent')],['merge',t('Merge selected','Fusionner la sélection')],['delete',t('Delete unused','Supprimer les inutilisées')]];
+        return panel(row(textBox(query,v=>{search(v);mark([]);compare(null);},t('Name or alias','Nom ou alias'),'btm-search'),
+          select(issue,v=>{filter(v);mark([]);},Object.entries(issues).map(([k,[label,fn]])=>[k,label+' ('+tags.filter(fn).length+')']),t('Filter','Filtre'),'btm-filter'),
+          issue==='rare'&&h('input',{type:'number',min:1,value:rare,onChange:e=>{const n=Math.max(1,Number(e.target.value));threshold(n);write(localStorage,'rare',n);}}),
+          select(sort,v=>{order(v);write(localStorage,'tagSort',v);},[['name','A–Z'],['count',t('Most used','Plus utilisées')],['new',t('Newest','Récentes')]],t('Sort','Tri')),
+          btn(t('Select results','Sélectionner les résultats'),()=>mark(filtered.map(x=>x.id))),
+          btn(t('Clear','Effacer'),()=>mark([])),btn('CSV',()=>exportTags(list)),btn('JSON',()=>download('tags',list))),
+          row(h('strong',null,selection.length+' / '+filtered.length),
+            select(action,v=>{choose(v);enter('');},modes,'Action','btm-action'),
+            action==='merge'?select(value,enter,options(chosen,t('Keep tag','Étiquette à garder')),'Destination','btm-param'):
+            ['parent','detach'].includes(action)?select(value,enter,options(tags,'Parent'),'Parent','btm-param'):
+              ['alias','rename','description'].includes(action)&&textBox(value,enter,action==='description'?'Description':t('Value or prefix {name}','Valeur ou préfixe {name}'),'btm-param'),
+            btn(t('Preview','Aperçu'),()=>prepare(selection,action),'btm-preview',!selection.length||working),
+            chosen.length===2&&btn(t('Compare / merge','Comparer / fusionner'),()=>inspect(...chosen),'btm-compare',working),
+            h('a',{href:'/tags/new',className:'btn btn-sm btn-secondary'},t('New tag','Nouvelle étiquette'))),
+          action==='delete'&&h('small',null,t('Only unattached tags without hierarchy or local references.','Uniquement sans association, hiérarchie ou référence locale.')),
+          comparisonBox(),...filtered.slice(0,limit).map(x=>tagRow(x,true)),loadMore(filtered));
+      }
+      function loadMore(list){
+        return list.length>limit&&btn(t('Show more','Afficher plus')+' ('+(list.length-limit)+')',()=>more(limit+40));
+      }
+      function duplicates(){
+        const reasons={spelling:t('Case, accents or punctuation','Casse, accents ou ponctuation'),plural:t('Possible plural','Pluriel possible'),
+          alias:t('Alias overlap','Alias commun'),variant:t('Known variant or translation','Variante ou traduction connue')};
+        const list=pairs.filter(p=>!ignored.includes(p.key)&&!skipped.includes(p.key)&&(found(p.a)||found(p.b)));
+        return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+t('possible pairs','paires possibles')),
+          btn(t('Reset ignored','Réafficher les paires ignorées'),()=>{skip([]);ignore([]);write(localStorage,'ignored',[]);})),
+          h('small',null,t('Heuristic scores, not probabilities. Only merge after reviewing the pair.','Scores indicatifs. Vérifie chaque paire avant de fusionner.')),
+          comparisonBox(),...list.slice(0,limit).map(p=>h('div',{key:p.key,className:'btm-line'},
+            h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
+            btn(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
+            btn(t('Ignore','Ignorer'),()=>skip([...skipped,p.key])),
+            btn(t('Hide permanently','Ne plus proposer'),()=>{const next=[...ignored,p.key];write(localStorage,'ignored',next);ignore(next);}))),loadMore(list));
+      }
+      function tree(){
+        const visible=[],visited=new Set();
+        function walk(x,level){
+          if(!x||visited.has(x.id))return;
+          visited.add(x.id);visible.push({x,level});
+          if(!collapsed.includes(x.id))for(const child of x.children)walk(map.get(child.id),level+1);
+        }
+        if(query)tags.filter(found).forEach(x=>{visited.add(x.id);visible.push({x,level:0});});
+        else{
+          tags.filter(x=>!x.parents.length).forEach(x=>walk(x,0));
+          tags.filter(graph.cycle).forEach(x=>walk(x,0));
+        }
+        return panel(row(textBox(query,search,t('Search hierarchy','Chercher dans l’arbre')),
+          select(target,dest,options(tags,t('Parent for selection','Parent de la sélection')),'Parent'),
+          btn(t('Add parent','Ajouter un parent'),()=>prepare(selection,'parent',target),'',!selection.length||!target),
+          btn(t('Remove parent','Retirer un parent'),()=>prepare(selection,'detach',target),'',!selection.length||!target)),
+          h('small',null,t('Drop onto a parent to add a link. Other parents are preserved. Each tag appears once. Click Σ to count the branch.',
+            'Dépose sur un parent pour ajouter un lien. Les autres parents sont conservés. Chaque tag apparaît une fois. Clique sur Σ pour compter la branche.')),
+          ...visible.slice(0,limit).map(({x,level})=>h('div',{key:x.id,className:'btm-line',draggable:true,
+            style:{paddingLeft:Math.min(level,6)+'rem'},onDragStart:e=>{dragging(x.id);e.dataTransfer.setData('text/plain',x.id);},
+            onDragEnd:()=>dragging(''),onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();if(drag)prepare([drag],'parent',x.id);dragging('');}},
+            h('input',{type:'checkbox',checked:selection.includes(x.id),'aria-label':x.name,onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
+            x.children.length?btn(collapsed.includes(x.id)?'▸':'▾',()=>fold(collapsed.includes(x.id)?collapsed.filter(id=>id!==x.id):[...collapsed,x.id])):'·',
+            h('strong',null,x.name),h('small',null,ids(x.parents).map(tagName).join(', ')),
+            (graph.cycle(x)||graph.redundant(x))&&h('span',{className:'text-warning'},graph.cycle(x)?issues.cycle[0]:issues.redundant[0]),
+            scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:(await scenesFor(x.id,-1)).length})),'',working))),loadMore(visible));
+      }
+      function statistics(){
+        const x=map.get(subject);
+        return panel(row(select(subject,v=>v&&showStats(map.get(v)),options(tags,t('Choose a tag','Choisir une étiquette')),t('Statistics','Statistiques'),'btm-subject'),
+          x&&scenesLink(x),x&&btn(t('Refresh','Actualiser'),()=>showStats(x),'',working)),
+          x&&h('p',null,x.name+' · '+x.aliases.join(', ')),
+          stats&&h(R.Fragment,null,h('div',{className:'btm-numbers'},
+            counter(stats.count,t('Scenes','Scènes')),counter(librarySize(stats.bytes,fr)+(stats.missing?' + ?':''),t('Known size','Taille connue')),
+            counter((stats.seconds/3600).toFixed(2)+' h',t('Duration','Durée')),counter(stats.studios,'Studios'),counter(stats.people,t('Performers','Interprètes')),
+            counter(stats.count?Math.round(stats.played*100/stats.count)+' %':'—',t('Played','Regardées'))),
+            ...[[t('Files by resolution','Fichiers par résolution'),Object.entries(stats.quality)],
+              [t('Frequently paired tags','Tags associés'),stats.related],
+              [t('Scenes added by month','Ajouts par mois'),Object.entries(stats.months).sort().reverse()]].map(([label,rows])=>
+                h('section',{key:label},h('h5',null,label),...rows.map(([key,n])=>h('div',{key,className:'btm-bar'},
+                  h('span',null,key),h('progress',{value:n,max:Math.max(1,...rows.map(r=>r[1]))}),n))))));
+      }
+      function history(){
+        const list=readHistory();
+        return panel(row(h('strong',null,t('Last 20 operations on this browser','20 dernières opérations sur ce navigateur')),btn('JSON',()=>download('history',list))),
+          ...list.map(op=>h('div',{className:'btm-line',key:op.key},new Date(op.at).toLocaleString(),op.kind,
+            op.changes.filter(x=>x.applied).length+' / '+op.changes.length,
+            btn('JSON',()=>download('backup-'+op.at,op)),
+            op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
+            h('small',null,t('No automatic restore','Sans restauration automatique')))));
+      }
+      function dashboard(){
+        const newest=[...tags].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,6);
+        const top=[...tags].sort((a,b)=>b.scene_count-a.scene_count).slice(0,6);
+        return h(R.Fragment,null,
+          h('div',{className:'btm-numbers'},
+            counter(tags.length,names.tags),counter(tags.filter(unused).length,issues.unused[0]),counter(pairs.length,t('Possible duplicates','Doublons possibles')),
+            counter(summary?summary.all-summary.empty:'…',t('Tagged scenes','Scènes étiquetées')),
+            counter(summary?.empty??'…',t('Without tags','Sans étiquette')),
+            counter(summary?.all?((summary.all-summary.empty)*100/summary.all).toLocaleString(fr?'fr':'en',{maximumFractionDigits:1})+' %':'—',t('Coverage','Couverture'))),
+          panel(h('h5',null,t('Review','À vérifier')),row(...['alias','cycle','redundant','odd','orphan'].map(k=>
+            h('button',{type:'button',key:k,className:'btn btn-secondary btn-sm',onClick:()=>pickView('clean',k)},issues[k][0]+' · '+tags.filter(issues[k][1]).length)))),
+          h('div',{className:'btm-columns'},panel(h('h5',null,t('Most used','Plus utilisées')),...top.map(x=>tagRow(x))),
+            panel(h('h5',null,t('Recently added','Ajoutées récemment')),...newest.map(x=>tagRow(x)))),
+          panel(h('h5',null,t('Favorites','Favoris')),
+            !tags.some(x=>x.favorite)&&!items.some(x=>x.star)&&h('small',null,t('Use a star to pin tags or collections here.','Utilise une étoile pour épingler des étiquettes ou des collections ici.')),
+            ...tags.filter(x=>x.favorite).slice(0,10).map(x=>tagRow(x)),
+            row(...items.filter(x=>x.star).map(x=>h('button',{type:'button',className:'btn btn-sm btn-secondary',key:x.id,
+              onClick:()=>{if(write(sessionStorage,'pending',x.id))location.assign('/scenes');}},x.name)))));
+      }
+      return h('section',{className:'btm'},
+        row(...Object.entries(names).map(([key,label])=>h('button',{key,type:'button',className:'btn btn-sm btm-'+key+' '+(view===key?'btn-primary':'btn-secondary'),
+          disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
+          btn(t('Refresh','Actualiser'),()=>{measure(null);compare(null);mark([]);reload(n=>n+1);},'',working||!!plan)),
+        error&&h('p',{role:'alert'},t('Some counts unavailable. Refresh to retry.','Certains compteurs sont indisponibles. Actualise pour réessayer.')),
+        report,progress?h('p',{role:'status'},progress):h('fieldset',{disabled:working||!!plan},
+          ({overview:dashboard,tags:table,clean:table,duplicates,tree,stats:statistics,history}[view]||dashboard)()));
+    }
+    return {Manager,SceneEditor};
+  };
+})();

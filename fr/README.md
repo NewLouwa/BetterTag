@@ -2,7 +2,43 @@
 
 [English](../README.md)
 
-Extension pour la page principale Scènes. Testée avec Edge sur Stash v0.32.1 dans un environnement Windows isolé.
+Gère les étiquettes, repère les doublons possibles et crée des collections intelligentes depuis la liste Scènes. Better Tag fonctionne dans le navigateur, sans service supplémentaire, compilation ni clé API.
+
+## Installer depuis Stash
+
+1. Dans **Paramètres → Plugins → Plugins disponibles**, clique sur **Ajouter une source**. Si tu utilises déjà le catalogue NewLouwa, passe directement à l’étape 3.
+2. Donne à la source le nom **NewLouwa**, colle l’adresse ci-dessous et enregistre.
+
+   ```text
+   https://newlouwa.github.io/Stash-Plugins/index.yml
+   ```
+
+3. Ouvre **NewLouwa**, sélectionne **Better Tag**, installe-le puis actualise le navigateur. **Better Tag** remplace désormais **Étiquettes** dans le menu.
+
+**Pour mettre à jour**, ouvre **Paramètres → Plugins → Plugins installés → Vérifier les mises à jour**. Sélectionne **Better Tag**, applique la mise à jour et actualise les onglets ouverts. Conserve la même source.
+
+<details>
+<summary>Installation manuelle de secours par ZIP</summary>
+
+Si le catalogue est indisponible, télécharge [BetterTag-0.8.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.8.0/BetterTag-0.8.0.zip). Extrais ses quatre fichiers directement dans un dossier `BetterTag` du répertoire des plugins de Stash. Recharge les plugins puis actualise le navigateur. Utilise une seule méthode d’installation pour éviter les doublons.
+
+</details>
+
+## Découvrir l’interface
+
+Ces captures présentent 48 scènes fictives et 22 étiquettes dans une instance Docker isolée de Stash. Les miniatures sont masquées.
+
+**Vérifier la couverture.** Le tableau de bord indique combien de scènes restent à étiqueter. Clique sur le nombre de scènes à côté d’une étiquette pour ouvrir les résultats correspondants.
+
+![Tableau de bord avec 42 scènes étiquetées et six sans étiquette](../docs/images/overview-fr.png)
+
+**Naviguer par étiquette.** Clique sur **Forest** sous une vidéo pour retrouver les scènes portant ce tag. Affine ensuite la sélection avec les filtres au-dessus des cartes.
+
+![Filtres et étiquettes cliquables sous les miniatures masquées](../docs/images/scenes-fr.png)
+
+**Comparer deux étiquettes.** Dans cet exemple, deux scènes portent les deux variantes de *Time-lapse*. La fusion donnerait 14 scènes distinctes. Vérifie la cible et sauvegarde Stash avant de confirmer une fusion définitive.
+
+![Comparaison de Time lapse et Time-lapse avec deux scènes communes](../docs/images/compare-fr.png)
 
 ## Navigation
 
@@ -43,10 +79,6 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
 Dans Scènes, les onglets **Filtres**, **Avancés**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
-
-## Installation
-
-Extraire le dossier BetterTag contenant BetterTag.yml, tag-manager.js, better-tag.js et better-tag.css dans le répertoire des plugins de Stash. Recharger les plugins dans Stash puis actualiser la page. Pour revenir à la liste habituelle, désactiver Better Tag et actualiser. Aucun service externe ni clé API à configurer.
 
 ## Utilisation
 
@@ -112,6 +144,4 @@ Ouvrir **Stockage** dans Scènes pour analyser tous les résultats filtrés. Ret
 
 Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 et @ffprobe-installer/win32-x64. Définir STASH_EXE avec le chemin de l’exécutable Stash et lancer `node tests/lab.cjs` depuis un espace de travail temporaire où les dépendances sont accessibles. Chaque essai crée son propre dossier, une base de test, des vidéos synthétiques et des journaux. Seule la base de test est modifiée. Le serveur temporaire est arrêté à la fin.
 
-## Installation depuis le catalogue
-
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.8.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a été vérifié sur Stash 0.32.1 dans Docker avec une copie isolée du catalogue et les archives publiées.

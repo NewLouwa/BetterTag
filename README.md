@@ -2,7 +2,43 @@
 
 [Français](fr/README.md)
 
-A browser plugin for the main Stash Scenes list. Tested on an isolated Windows instance of Stash v0.32.1 with Edge.
+Manage tags, find possible duplicates and build smart collections from the Stash Scenes list. Better Tag runs in the browser. No extra service, build step or API key is required.
+
+## Install from Stash
+
+1. In **Settings → Plugins → Available Plugins**, select **Add source**. If you already use the NewLouwa catalog, go straight to step 3.
+2. Enter **NewLouwa** as the name and paste the URL below. Save the source.
+
+   ```text
+   https://newlouwa.github.io/Stash-Plugins/index.yml
+   ```
+
+3. Open **NewLouwa**, select **Better Tag**, install it and refresh the browser. **Better Tag** now replaces **Tags** in the menu.
+
+**Update** from **Settings → Plugins → Installed Plugins → Check for updates**. Select **Better Tag**, apply the update and refresh your open tabs. Keep the same source.
+
+<details>
+<summary>Manual ZIP fallback</summary>
+
+If the catalog is unavailable, download [BetterTag-0.8.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.8.0/BetterTag-0.8.0.zip). Extract its four files directly into a single `BetterTag` folder in the Stash plugins directory. Reload plugins and refresh the browser. Use only one installation method to avoid duplicate entries.
+
+</details>
+
+## See it in action
+
+These screenshots use 48 fictional scenes and 22 tags in an isolated Stash Docker instance. Thumbnails are hidden.
+
+**Check coverage.** The dashboard shows how many scenes still need tags. Select a count next to a tag to open matching scenes.
+
+![Dashboard showing 42 tagged scenes and six untagged scenes](docs/images/overview-en.png)
+
+**Browse by tag.** Select **Forest** under a video to find other scenes with that tag. Use the filters above the cards to narrow the results.
+
+![Scene filters and clickable tag chips below masked thumbnails](docs/images/scenes-en.png)
+
+**Review a possible duplicate.** Here, two scenes use both spellings of *Time-lapse*. Merging the tags would leave 14 distinct scenes. Check the destination and back up Stash before confirming a permanent merge.
+
+![Comparison of Time lapse and Time-lapse showing two shared scenes](docs/images/compare-en.png)
 
 ## Navigation
 
@@ -43,10 +79,6 @@ Export JSON transfers rules and presentation metadata between browsers using the
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
 In Scenes, **Filters**, **Advanced**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
-
-## Install
-
-Extract the BetterTag folder containing BetterTag.yml, tag-manager.js, better-tag.js and better-tag.css into the Stash plugins directory. Reload plugins in Stash, then refresh the browser. Disable Better Tag and refresh to revert. No external service, API key or build required.
 
 ## Use
 
@@ -111,6 +143,4 @@ Open **Storage** in Scenes to analyze the full filtered list. Remove the Storage
 
 Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 and @ffprobe-installer/win32-x64. Set STASH_EXE to a local Stash executable and run `node tests/lab.cjs` from a writable scratch directory with the test dependencies available. Each run creates a new lab folder with its own database, synthetic videos and logs. The test modifies only that fixture database and stops its own server.
 
-## Install from the catalog
-
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.8.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in Docker using an isolated copy of the catalog and the published archives.

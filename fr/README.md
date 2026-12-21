@@ -1,8 +1,12 @@
-# Better Tag 0.7.0
+# Better Tag 0.7.1
 
 [English](../README.md)
 
 Extension pour la page principale Scènes. Testée avec Edge sur Stash v0.32.1 dans un environnement Windows isolé.
+
+## Navigation
+
+Better Tag remplace Étiquettes dans le menu de Stash. Ouvre **Better Tag** pour accéder aux collections, **Gérer les étiquettes** pour retrouver la gestion native ou **Tags pondérés** pour ouvrir le classement dans Scènes. Les liens vers `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
 
 ## Bibliothèque de collections
 
@@ -92,4 +96,4 @@ Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 
 
 ## Installation depuis le catalogue
 
-Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.0) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.
+Ajouter [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) dans Paramètres → Plugins → Plugins disponibles, installer Better Tag et actualiser la page. Pour une installation manuelle, extraire [le ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.1) dans un nouveau dossier BetterTag sous plugins. Utiliser une seule méthode.

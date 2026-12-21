@@ -492,6 +492,17 @@ let browser,page;
  await page.waitForFunction(n=>document.querySelectorAll('.bt-score').length===n,redMix.length,{timeout:8000});
  assert.deepEqual((await ids()).sort(),redMix.map(r=>r.id).sort());
  console.log('PASS collection grid, metrics, folder, duplicate, undo and launch');
+ const menu=page.locator('.navbar a[href="/plugins/better-tag"]');
+ assert.equal(await menu.count(),1);
+ assert.equal(await page.locator('.navbar a[href="/tags"]').count(),0);
+ await menu.click();
+ await page.locator('.bt-library [data-bt-tags]').click();
+ await page.locator('.bt-library-links [data-bt-tags][aria-current="page"]').waitFor();
+ await page.locator('.tag-card').first().waitFor();
+ assert.equal(await page.locator('.navbar a.active[href="/plugins/better-tag"]').count(),1);
+ await page.locator('.bt-library-links a[href="/scenes"]').click();
+ await page.locator('.bt-tags').waitFor();
+ console.log('PASS single menu entry, native tag management and tag weights');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{

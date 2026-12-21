@@ -1,6 +1,6 @@
 name: Better Tag
 description: Combine advanced video filters, weighted tags and AND/OR/EXCEPT rules in smart collections. English / Français.
-version: 0.7.0
+version: 0.7.1
 ui:
   javascript:
     - better-tag.js

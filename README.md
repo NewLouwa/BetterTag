@@ -1,8 +1,12 @@
-# Better Tag 0.7.0
+# Better Tag 0.7.1
 
 [Français](fr/README.md)
 
 A browser plugin for the main Stash Scenes list. Tested on an isolated Windows instance of Stash v0.32.1 with Edge.
+
+## Navigation
+
+Better Tag takes the place of Tags in the Stash menu. Open **Better Tag** for Collections, **Manage tags** for the native editor or **Tag weights** for the ranking panel in Scenes. Existing links to `/tags` and the native **G T** shortcut still work. Refresh open tabs after updating.
 
 ## Collection library
 
@@ -91,4 +95,4 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 
 ## Install from the catalog
 
-Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.0) into a new BetterTag directory inside plugins. Use only one installation method.
+Add [NewLouwa](https://newlouwa.github.io/Stash-Plugins/index.yml) in Settings → Plugins → Available Plugins, install Better Tag and refresh the page. For manual installation, extract the [release ZIP](https://github.com/NewLouwa/BetterTag/releases/tag/v0.7.1) into a new BetterTag directory inside plugins. Use only one installation method.

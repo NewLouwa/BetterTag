@@ -792,6 +792,24 @@
         },'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
+  function LibraryLinks({tags=false}) {
+    const fr=french();
+    const link=(href,label,current=false,extra={})=>h('a',{href,
+      className:'btn btn-sm '+(current?'btn-primary':'btn-secondary'),
+      'aria-current':current?'page':undefined,...extra},label);
+    return h('nav',{className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
+      style:{gap:'.5rem'},'aria-label':'Better Tag'},
+      tags&&h('strong',{className:'mr-2'},'Better Tag'),
+      link(route,'Collections',!tags),
+      link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
+      link('/scenes',fr?'Tags pondérés':'Tag weights',false,{onClick:e=>{
+        if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0)write(sessionStorage,'openWeights',true);
+      }}));
+  }
+  api.patch.after('FilteredTagList',(...args)=>{
+    const result=args.pop();
+    return /^\/tags\/?$/.test(location.pathname)?h(R.Fragment,null,h(LibraryLinks,{tags:true}),result):result;
+  });
   function Grid() {
     const t=(en,fr)=>french()?fr:en;
     const [items,setItems]=R.useState(()=>read(localStorage,'collections',[]));
@@ -879,7 +897,7 @@
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
     return h('main',{className:'container bt-library'},
-      h('h2',null,'Better Tag · Collections'),
+      h('h2',null,'Better Tag'),h(LibraryLinks),
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
       h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:'/scenes'},t('Scenes','Scènes')),
@@ -901,9 +919,24 @@
     const {Bootstrap,ReactRouterDOM}=api.libraries;
     const icon=h('svg',{className:'svg-inline--fa nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0',width:'1em',height:'1em',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
       h('path',{d:'M2 3h10l10 10-9 9L2 11Z',strokeLinejoin:'round'}),h('circle',{cx:7,cy:8,r:1.5}));
-    const tile=h(Bootstrap.Nav.Link,{as:'div',eventKey:route,className:'col-4 col-sm-3 col-md-2 col-lg-auto'},
-      h(ReactRouterDOM.NavLink,{to:route,exact:true,activeClassName:'active',className:'btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center'},icon,h('span',null,'Better Tag')));
-    return [{...props,children:h(R.Fragment,null,props.children,tile)}];
+    const tile=h(Bootstrap.Nav.Link,{key:route,as:'div',eventKey:route,className:'col-4 col-sm-3 col-md-2 col-lg-auto'},
+      h(ReactRouterDOM.NavLink,{to:route,exact:true,isActive:(match,loc)=>!!match||/^\/tags(?:\/|$)/.test(loc.pathname),activeClassName:'active',className:'btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center'},icon,h('span',null,'Better Tag')));
+    // Stash wraps the native link in Nav.Link. Other plugins may wrap the list in fragments.
+    let placed=false;
+    function replace(node) {
+      if(Array.isArray(node))return node.map(replace);
+      if(!R.isValidElement(node))return node;
+      if(node.props.eventKey==='/tags'){
+        if(placed)return null;
+        placed=true;
+        return tile;
+      }
+      if(!node.props.children||typeof node.props.children==='function')return node;
+      const next=replace(node.props.children);
+      return next===node.props.children?node:R.cloneElement(node,{},next);
+    }
+    const children=replace(props.children);
+    return [{...props,children:placed?children:h(R.Fragment,null,children,tile)}];
   });
   function Panel({toolbar,active,status,apply,tracks}) {
     const [draft,set]=R.useState(active?.draft||empty);
@@ -1027,6 +1060,10 @@
       } catch(e) {warn(e.message==='criteria'?'criteria':'collection');}
     }
     R.useEffect(()=>{
+      if(read(sessionStorage,'openWeights',false)){
+        write(sessionStorage,'openWeights',false);
+        foldBar(false);switchTab('tags');
+      }
       const id=read(sessionStorage,'pending',null);
       if(!id)return;
       write(sessionStorage,'pending',null);

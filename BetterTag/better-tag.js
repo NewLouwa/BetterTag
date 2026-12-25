@@ -1007,7 +1007,7 @@
       link(route,fr?'Gestion':'Management',!tags&&!collections),
         link(route+'?view=collections','Collections',collections),
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
-      link('/scenes',fr?'Tags pondérés':'Tag weights',false,{onClick:e=>{
+      link('/scenes',fr?'Classer par tags':'Rank by tags',false,{onClick:e=>{
         if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0)write(sessionStorage,'openWeights',true);
       }}));
   }
@@ -1217,8 +1217,22 @@
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
     },[period,monthly,signature,filter]);
     const [library,setLibrary]=R.useState(()=>read(localStorage,'collections',[]));
-    const [tab,selectTab]=R.useState(()=>read(localStorage,'tab',active?.draft.smart?'collections':'filters'));
+    // Up to 0.9, groups, video rules and storage were tabs. Reopen them as sections of Filters.
+    const sections=['video','logic','storage'];
+    const [tab,selectTab]=R.useState(()=>{
+      const saved=read(localStorage,'tab',active?.draft.smart?'collections':'filters');
+      return ['tags','collections'].includes(saved)?saved:'filters';
+    });
+    const [section,openSection]=R.useState(()=>{
+      const saved=read(localStorage,'section',read(localStorage,'tab',''));
+      return sections.includes(saved)?saved:'';
+    });
     function switchTab(id){write(localStorage,'tab',id);selectTab(id);}
+    function toggleSection(id){
+      const next=section===id?'':id;
+      write(localStorage,'section',next);openSection(next);
+      if(next==='storage'&&!draft.storage)submit({...draft,storage:defaults});
+    }
     const [title,setTitle]=R.useState('');
     const [flags,choose]=R.useState(()=>active?.draft.smart||{});
     const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
@@ -1389,11 +1403,9 @@
       const field=(key,label)=>h('input',{className:'form-control form-control-sm',inputMode:'numeric',maxLength:3,
         value:draft.age?.[key]||'',placeholder:label,'aria-label':t('Performer age ','Âge du performer ')+label,'data-age':key,
         onChange:e=>set({...draft,age:{min:'',max:'',...draft.age,[key]:e.target.value}})});
-      return h(R.Fragment,null,
-        h('strong',{title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
-          'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
-          t('Performer age','Âge du performer')),
-        field('min','Minimum'),field('max','Maximum'),
+      return h('span',{className:'bt-range',title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
+        'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
+        field('min','Min'),field('max','Max'),
         button(t('Apply age','Appliquer l’âge'),()=>submit(draft),true,'bt-apply-age'));
     }
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
@@ -1408,77 +1420,94 @@
         active.range.age.lo+' – '+active.range.age.hi),()=>submit({...active.draft,age:null})],
       smart&&[collectionName,leave]
     ].filter(Boolean);
+    const row=(label,...controls)=>h('div',{className:'bt-line',role:'group','aria-label':label},
+      h('span',{className:'bt-line-label'},label),h('div',{className:'bt-line-body'},...controls));
+    function filterUI() {
+      const extras=[['video',t('Video file','Fichier vidéo'),active?.range.video],
+        ['logic',t('AND / OR groups','Groupes ET / OU'),active?.range.logic],
+        ['storage',t('Storage analysis','Analyse du stockage'),active?.draft.storage]];
+      return h('div',{className:'bt-filters'},
+        row(t('Size','Taille'),
+          ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
+            button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}),
+              active?.draft.unit===unit&&active.draft.min===min&&active.draft.max===max)),
+          h('span',{className:'bt-range',title:t('Sum of indexed video files, inclusive bounds','Somme des fichiers vidéo indexés, bornes incluses')},
+            draft.exclusive&&h('span',null,'>'),input('min','Minimum'),input('max','Maximum'),
+            h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
+              onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
+            h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
+            (draft.min||draft.max)&&button(t('Clear','Effacer'),()=>submit({...draft,min:'',max:'',exclusive:false})))),
+        row(t('Added','Ajout'),
+          ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
+          h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
+            value:calendar?'calendar':monthly?'month':period||(current?'custom':''),onChange:e=>{
+              const v=e.target.value;
+              if(v==='calendar') open(true);
+              else added(v==='month'?{month:true}:v?{days:Number(v)}:null);
+            }},
+            h('option',{value:''},t('Added · Any time','Ajout · Toute période')),
+            h('option',{value:'month'},t('Added this month','Ajoutées ce mois-ci')),
+            current&&!period&&!monthly&&h('option',{value:'custom',disabled:true},matches&&rule.from?
+              rule.from+' → '+rule.to:t('Custom date','Date personnalisée')),
+            h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
+            h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
+            ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
+          calendar&&h('div',{className:'bt-row bt-calendar'},
+            ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
+              h('label',{key:label},label,h('input',{type:'date',className:'form-control form-control-sm',value:val,
+                min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value)}))),
+            button(t('Apply dates','Valider les dates'),calendarApply,true),
+            button(t('Cancel','Annuler'),()=>{open(false);warn('');}))),
+        row(t('Performer age','Âge du performer'),ageUI()),
+        row(t('Sort by','Trier par'),
+          ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
+          button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC')),
+        row(t('More criteria','Plus de critères'),
+          ...extras.map(([id,label,on])=>h('button',{key:id,type:'button','aria-expanded':section===id,
+            className:'btn btn-sm btn-secondary bt-open-'+id,onClick:()=>toggleSection(id)},
+            (section===id?'▾ ':'▸ ')+label+(on?' •':'')))),
+        section&&h('div',{className:'bt-section'},
+          section==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
+          section==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
+          section==='storage'&&(draft.storage?h(Storage,{draft,set,submit,status,active,fr,t,button}):
+            button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})))),
+        row(t('Shortcuts','Raccourcis'),
+          ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
+            button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
+              'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×'))),
+          h('div',{className:'bt-save'},
+            h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
+              placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),
+              onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
+            button(t('☆ Save','☆ Enregistrer'),savePreset))));
+    }
+    const filtering=active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
       button((fold?'▸ ':'▾ ')+'Better Tag',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),
-      h('strong',{title:t('Sum of indexed video files, inclusive bounds','Somme des fichiers vidéo indexés, bornes incluses')},t('File size','Taille des fichiers')),
-      draft.exclusive&&h('span',null,'>'),input('min','Minimum'),input('max','Maximum'),
-      h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
-          onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
-      h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,logic:draft.logic,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart,age:draft.age})),
-      ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
-      button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
-      h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
-        value:calendar?'calendar':monthly?'month':period||(current?'custom':''),onChange:e=>{
-          const v=e.target.value;
-          if(v==='calendar') open(true);
-          else added(v==='month'?{month:true}:v?{days:Number(v)}:null);
-        }},
-        h('option',{value:''},t('Added · Any time','Ajout · Toute période')),
-        h('option',{value:'month'},t('Added this month','Ajoutées ce mois-ci')),
-        current&&!period&&!monthly&&h('option',{value:'custom',disabled:true},matches&&rule.from?
-          rule.from+' → '+rule.to:t('Custom date','Date personnalisée')),
-        h('option',{value:'calendar'},t('Choose dates…','Choisir les dates…')),
-        h('option',{value:1},t('Added today','Ajoutées aujourd’hui')),
-        ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
-      !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
-        ...[['filters',t('Filters','Filtres')],['logic',t('Groups','Groupes')],['video',t('Advanced','Avancés')],['tags',t('Tag weights','Tags pondérés')],['storage',t('Storage','Stockage')],['collections','Collections']].map(([id,label])=>
-          h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>{
-            switchTab(id);
-            if(id==='storage'&&!draft.storage)submit({...draft,storage:defaults});
-          }},label,(id==='filters'&&active?.range.age||id==='logic'&&active?.range.logic||id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       active&&h('span',{className:'bt-status',role:'status'},
         (active.range.tags?(active.range.tags.order!=='native'&&filter.sortBy==='filesize'?
           t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
-        (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ',
+        (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||active.draft.max?(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ':''),
         status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
           status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
-      button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang'),
-      chips.length>0&&h('span',{className:'bt-chips'},String(chips.length),...chips.map(([label,remove],i)=>
+      chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove],i)=>
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
-      !fold&&tab==='collections'&&collectionUI(),
-      !fold&&calendar&&h('div',{className:'bt-row bt-calendar'},
-        ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
-          h('label',{key:label},label,h('input',{type:'date',className:'form-control form-control-sm',value:val,
-            min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value)}))),
-        button(t('Apply dates','Valider les dates'),calendarApply,true),
-        button(t('Cancel','Annuler'),()=>{open(false);warn('');})),
-      !fold&&h('div',{className:'bt-row bt-quick'},
-        ...(tab==='filters'?[1,7,30]:[]).map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
-        ...(tab==='filters'?[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']]:[]).map(([unit,min,max])=>
-          button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}))),
-        button(t('Reset','Réinitialiser'),()=>{switchTab('filters');added(null);submit(empty,false,true);}),
-        h('div',{className:'bt-save'},
-          h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
-            placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),
-            onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
-          button(t('☆ Save','☆ Enregistrer'),savePreset)),
-        ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
-          button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
-            'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
-      !fold&&tab==='filters'&&h('div',{className:'bt-row bt-age'},ageUI()),
+      h('div',{className:'bt-head-end'},
+        chips.length>0&&button(t('Reset','Réinitialiser'),()=>{switchTab('filters');write(localStorage,'section','');openSection('');added(null);submit(empty,false,true);},false,'bt-reset'),
+        button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang')),
+      !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
+        ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
+          h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
-      !fold&&tab==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
-      !fold&&tab==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
+      !fold&&tab==='filters'&&filterUI(),
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
-      !fold&&tab==='storage'&&!draft.storage&&button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})),
-      !fold&&tab==='storage'&&draft.storage&&h(Storage,{draft,set,submit,status,active,fr,t,button}),
+      !fold&&tab==='collections'&&collectionUI(),
       error&&h('span',{role:'alert'},({
         conflict:t('Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'),
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),

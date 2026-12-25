@@ -2,7 +2,7 @@
 .bt-size input.form-control { width:7rem }
 .bt-size select.form-control { width:auto }
 .bt-size strong { font-size:.9rem; margin-right:.25rem }
-.bt-size .bt-lang { margin-left:auto }
+.bt-head-end { display:flex; gap:.4rem; margin-left:auto }
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }
 .bt-size .bt-status { font-size:.85rem }
 .bt-size button { white-space:nowrap }
@@ -45,14 +45,27 @@
 .bt-row { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; width:100%; border-top:1px solid rgba(140,155,168,.25); padding-top:.45rem }
 .bt-calendar label, .bt-save { display:flex; align-items:center; gap:.4rem; margin:0 }
 .bt-size .bt-row input.form-control { width:10rem }
-.bt-save { margin-left:auto }
-.bt-quick .btn-group { max-width:100% }
-.bt-quick .btn-group button:first-child { overflow:hidden; text-overflow:ellipsis }
+.bt-filters { width:100%; min-width:0; font-size:.9rem }
+.bt-line { display:flex; align-items:flex-start; gap:.4rem .8rem; padding:.4rem 0; min-width:0 }
+.bt-line-label { flex:0 0 8.5rem; padding-top:.3rem; font-weight:600; opacity:.85 }
+.bt-line-body { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0 }
+.bt-range { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem }
+.bt-section { margin:.1rem 0 .5rem; padding:.3rem .7rem .5rem; border:1px solid rgba(140,155,168,.3); border-radius:.35rem; background:rgba(140,155,168,.06) }
+.bt-section .bt-row:first-child { border-top:0 }
+@media(min-width:1200px) {
+ .bt-filters { display:grid; grid-template-columns:3fr 2fr; column-gap:1.5rem }
+ .bt-section { grid-column:1/-1 }
+}
+.bt-size .bt-save input.form-control { width:11rem }
+.bt-line .btn-group { max-width:100% }
+.bt-line .btn-group button:first-child { overflow:hidden; text-overflow:ellipsis }
 .bt-added { position:absolute; left:.5rem; top:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.75rem; pointer-events:none }
 @media(max-width:600px) {
  .bt-size { gap:.25rem; padding:.3rem }
  .bt-size input.form-control { width:6rem }
- .bt-save { margin:0; flex-wrap:wrap }
+ .bt-save { flex-wrap:wrap }
+ .bt-line { flex-direction:column; align-items:stretch }
+ .bt-line-label { flex:none; padding:0 }
  .bt-added { font-size:.68rem }
 }
 .bt-file { position:absolute; left:.5rem; bottom:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.78rem; pointer-events:none }
@@ -73,7 +86,7 @@
 .bt-sync { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; border:1px solid rgba(140,155,168,.35); border-radius:.5rem; padding:.8rem; margin:1rem 0 }
 .bt-sync small:last-child { flex-basis:100% }
 .bt-sync .bt-code { max-width:100%; width:18rem }
-@media(max-width:600px) { .bt-tabs button { flex:1 1 44%; padding:.4rem } }
+@media(max-width:600px) { .bt-tabs button { flex:1 1 auto; padding:.4rem } }
 .bt-video { width:100%; min-width:0; font-size:.9rem }
 .bt-logic { width:100%; min-width:0 }
 .bt-group { border-left:3px solid var(--primary,#137bb0); padding:.4rem .1rem .4rem .65rem; margin:.35rem 0; background:rgba(127,149,164,.085) }

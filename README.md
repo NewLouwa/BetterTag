@@ -10,7 +10,7 @@ Find scenes by tag, file size and date added. Save the search as a collection th
 
 ## Install
 
-**Tested with Stash 0.32.1 and Better Tag 0.9.0.** You need access to the Stash plugin settings. No extra service, build tools or API key are required.
+**Tested with Stash 0.32.1 and Better Tag 0.10.0.** You need access to the Stash plugin settings. No extra service, build tools or API key are required.
 
 1. Open **Settings → Plugins → Available Plugins**. If **NewLouwa** is already listed, skip to step 3.
 2. Choose **Add source**, name it **NewLouwa**, paste the URL below and save.
@@ -26,20 +26,20 @@ Find scenes by tag, file size and date added. Save the search as a collection th
 <details>
 <summary>Manual ZIP fallback</summary>
 
-If the catalog is unavailable, download [BetterTag-0.9.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.9.0/BetterTag-0.9.0.zip). Extract the four files directly into one `BetterTag` folder in the Stash plugins directory. Reload plugins and refresh the browser. Use one installation method to avoid duplicates.
+If the catalog is unavailable, download [BetterTag-0.10.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.10.0/BetterTag-0.10.0.zip). Extract the four files directly into one `BetterTag` folder in the Stash plugins directory. Reload plugins and refresh the browser. Use one installation method to avoid duplicates.
 
 </details>
 
 ## Combine filters
 
-Open **Scenes → Better Tag → Groups**. Keep **AND** at the top. Add **Size ≥ 5 GB**, an **OR** group for **HEVC** or **AV1**, and an **EXCEPT** group for played scenes. Choose **Preview counts** to check the total before applying. [Walk through the example](docs/guide.md#nested-groups).
+Open **Scenes → Better Tag → Filters → AND / OR groups**. Keep **AND** at the top. Add **Size ≥ 5 GB**, an **OR** group for **HEVC** or **AV1**, and an **EXCEPT** group for played scenes. Choose **Preview counts** to check the total before applying. [Walk through the example](docs/guide.md#nested-groups).
 
 ## First collection
 
 Build a list of scenes tagged **Forest** that were added in the last 30 days. Pick any tag in your own library.
 
 1. In **Scenes**, click a tag below a card. Stash opens the matching scenes.
-2. Select **30 days** in **Filters**. The date comes from when Stash added the scene. If no scenes match, try **90 days** in the date menu.
+2. Select **30 days** next to **Added** in **Filters**. The date comes from when Stash added the scene. If no scenes match, try **90 days** in the date menu.
 3. Open **Collections**, enter a name such as *Recent forest walks* and click **Create**.
 4. Open **Better Tag → Collections** to find it again. The date window moves forward when you reopen the collection. **Exit collection** restores the previous filters.
 

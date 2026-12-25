@@ -1,4 +1,4 @@
-# Better Tag 0.9.0 user guide
+# Better Tag 0.10.0 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -6,7 +6,7 @@
 
 ## Navigation
 
-Better Tag replaces the Tags menu entry. Open **Management** for the dashboard, **Collections** for saved smart filters, **Manage tags** for native Stash tools and **Tag weights** for ranking. Native `/tags` links and **G T** stay available. Refresh open tabs after updating.
+Better Tag replaces the Tags menu entry. Open **Management** for the dashboard, **Collections** for saved smart filters, **Manage tags** for native Stash tools and **Rank by tags** for ranking. Native `/tags` links and **G T** stay available. Refresh open tabs after updating.
 
 ## Tag management
 
@@ -40,7 +40,9 @@ Export JSON transfers rules and presentation metadata between browsers using the
 
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
-In Scenes, **Filters**, **Groups**, **Advanced**, **Tag weights**, **Storage** and **Collections** remember the last panel. Switching panels preserves active criteria. Select a chip to remove one or **Reset** to clear Better Tag criteria. Collapse with **Better Tag**.
+The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. Its **More criteria** row opens **Video file**, **AND / OR groups** and **Storage analysis**. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
+
+Switching tabs preserves active criteria, and a dot marks the tabs and sections in use. Active criteria appear as chips at the top. Select a chip to remove one or **Reset** to clear them all. Collapse with **Better Tag**.
 
 ## Use
 
@@ -78,21 +80,21 @@ Results are recalculated on opening and periodically while the list is visible (
 
 ## Nested groups
 
-To find unplayed HEVC or AV1 scenes of at least 5 GB, open **Scenes → Better Tag → Groups**.
+To find unplayed HEVC or AV1 scenes of at least 5 GB, open **Scenes → Better Tag → Filters → AND / OR groups**.
 
 1. Keep **AND** at the root. Choose **+ Rule** and set **Size (GB) ≥ 5**.
 2. At the root, choose **+ Group**. Inside this **OR** group, add two **Video codec** rules for `HEVC` and `AV1`.
 3. Add a second group at the root, select **EXCEPT** and add **Playback → Played**. Partial playback counts too.
-4. Choose **Preview counts**. Each group counts its own matches after native filters and other tabs. Groups can overlap. The root shows the final total before pagination.
+4. Choose **Preview counts**. Each group counts its own matches after native filters and other criteria. Groups can overlap. The root shows the final total before pagination.
 5. Choose **Apply groups** and save a shortcut or collection. Refresh all devices before syncing new rules.
 
 **AND** requires all conditions, **OR** at least one, and **EXCEPT** none. To exclude only scenes meeting two conditions together, put an AND group inside EXCEPT. Use arrows or the drag handle to reorder siblings. Copy or pause any branch. Empty groups and paused items are ignored. The tree allows six group levels and 80 items including the root.
 
-Size sums distinct files. Unknown size fails size rules. Each video rule can match a different file in the scene. Use **Advanced** to require the same file. Tags use exact IDs. Performer and studio names match in full, ignoring case. The builder detects some direct contradictions in AND groups, including reversed size bounds. Preview can take time on large libraries and can be cancelled.
+Size sums distinct files. Unknown size fails size rules. Each video rule can match a different file in the scene. Use **Video file** to require the same file. Tags use exact IDs. Performer and studio names match in full, ignoring case. The builder detects some direct contradictions in AND groups, including reversed size bounds. Preview can take time on large libraries and can be cancelled.
 
 ## Advanced video filters
 
-In Scenes, select **Advanced**. Add up to twenty conditions for orientation, width, height, aspect ratio, frame rate, video/audio codec, file extension, duration in minutes or bitrate in Mb/s. Choose **Apply rules**. Numeric bounds include their endpoints. Ratios accept 16:9 or 1.78 with 1% tolerance. Codec aliases such as H.265 and HEVC are equivalent. The 60 fps shortcut includes 59.94 fps. For HDR use a verified tag. Stash 0.32.1 has no dedicated HDR field.
+In **Filters → More criteria**, open **Video file**. Add up to twenty conditions for orientation, width, height, aspect ratio, frame rate, video/audio codec, file extension, duration in minutes or bitrate in Mb/s. Choose **Apply rules**. Numeric bounds include their endpoints. Ratios accept 16:9 or 1.78 with 1% tolerance. Codec aliases such as H.265 and HEVC are equivalent. The 60 fps shortcut includes 59.94 fps. For HDR use a verified tag. Stash 0.32.1 has no dedicated HDR field.
 
 One file must meet every AND rule and at least one OR rule when any are present. Any file matching EXCEPT removes the whole scene. Missing metadata cannot satisfy a positive condition or trigger an exclusion. For example, select AND landscape, OR H.264, OR HEVC, EXCEPT extension AVI. Results combine with native filters and tag logic before pagination. Size still covers the whole scene.
 
@@ -104,7 +106,7 @@ Use **Add tag** to expand to ten slots. **Prefer** adds points. **AND** requires
 
 ## Tag weights
 
-In Scenes, open **Tag weights** and select up to ten tags by name or alias. Use the arrow keys and Enter or select a suggestion. The chosen tag is shown under its canonical name. Each tag ID may appear once. Change any weight, set an inclusive minimum score and select **Apply ranking**.
+In Scenes, open **Rank by tags** and select up to ten tags by name or alias. Use the arrow keys and Enter or select a suggestion. The chosen tag is shown under its canonical name. Each tag ID may appear once. Change any weight, set an inclusive minimum score and select **Apply ranking**.
 
 - Weights start at 60, 30 and 10. Weights and threshold accept whole numbers from 0 to 100. The sum of positive-role weights must exceed zero when those roles are present. Score = 100 × max(0, matched positive weight − penalties) / total positive weight. With exclusions and penalties alone the starting score is 100. With three tags, matching the first and third gives 70%. With only the first two selected, matching the first gives 66.67%. The filter compares the exact score before rounding. A zero threshold still enforces mandatory and exclusion rules.
 - **Require all tags** requires every positive-role tag, even with zero weight. **Include subtags** follows all descendant levels. A selected tag earns its weight once per scene, even when multiple descendants match. If you select a parent and its child separately, the same child can satisfy both.
@@ -113,7 +115,7 @@ In Scenes, open **Tag weights** and select up to ten tags by name or alias. Use 
 
 ## Storage
 
-Open **Storage** in Scenes to analyze the full filtered list. Remove the Storage chip to return to the lightweight query. The analysis uses Stash metadata and never scans, converts, moves or deletes files. Large lists may take a few seconds. Click Calculate after changing the thresholds. Save a named shortcut to reuse those settings.
+Open **Filters → More criteria → Storage analysis** in Scenes to analyze the full filtered list. Remove the Storage chip to return to the lightweight query. The analysis uses Stash metadata and never scans, converts, moves or deletes files. Large lists may take a few seconds. Click Calculate after changing the thresholds. Save a named shortcut to reuse those settings.
 
 - Filter by decimal MB per minute and total file bitrate in Mb/s. For a multi-file scene, sizes and durations are summed. File bitrates are weighted by duration. A missing measurement excludes a scene only when that measurement is required.
 - Never played requires a zero play count and no positive resume time or play duration in Stash. External players may not report activity. The large unplayed shortcut sets the minimum to 5 GB. You can change it.
@@ -130,3 +132,5 @@ Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Nod
 Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in Docker using an isolated copy of the catalog and the published archives.
 
 The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.
+
+The 0.10.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.

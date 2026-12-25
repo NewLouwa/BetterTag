@@ -1,4 +1,4 @@
-# Guide de Better Tag 0.9.0
+# Guide de Better Tag 0.10.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -6,7 +6,7 @@
 
 ## Navigation
 
-Better Tag remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Tags pondérés** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
+Better Tag remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Classer par tags** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
 
 ## Gestion des étiquettes
 
@@ -40,7 +40,9 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
-Dans Scènes, les onglets **Filtres**, **Groupes**, **Avancés**, **Tags pondérés**, **Stockage** et **Collections** mémorisent le dernier panneau affiché. Les critères restent actifs quand tu changes d’onglet. Clique sur une pastille pour retirer un critère ou sur **Réinitialiser** pour effacer les critères Better Tag. Clique sur **Better Tag** pour replier le panneau.
+Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. Sa ligne **Plus de critères** ouvre **Fichier vidéo**, **Groupes ET / OU** et **Analyse du stockage**. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
+
+Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets et sections utilisés. Les critères actifs s’affichent en pastilles en haut. Clique sur une pastille pour en retirer un ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
 
 ## Utilisation
 
@@ -79,21 +81,21 @@ Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par d
 
 ## Groupes imbriqués
 
-Pour trouver les scènes de 5 Go ou plus en HEVC ou AV1 que tu n’as pas encore lues, ouvre **Scènes → Better Tag → Groupes**.
+Pour trouver les scènes de 5 Go ou plus en HEVC ou AV1 que tu n’as pas encore lues, ouvre **Scènes → Better Tag → Filtres → Groupes ET / OU**.
 
 1. Garde **ET** à la racine. Clique sur **+ Règle**, puis choisis **Taille (Go) ≥ 5**.
 2. À la racine, clique sur **+ Groupe**. Dans ce groupe **OU**, ajoute deux règles **Codec vidéo** avec les valeurs `HEVC` et `AV1`.
 3. Ajoute un second groupe à la racine, choisis **SAUF**, puis ajoute **Lecture → Lue**. Une lecture partielle compte aussi.
-4. Clique sur **Prévisualiser**. Chaque groupe compte ses propres résultats parmi les scènes qui passent les filtres natifs et les autres onglets. Les groupes peuvent se chevaucher. Le total à la racine donne le résultat final avant pagination.
+4. Clique sur **Prévisualiser**. Chaque groupe compte ses propres résultats parmi les scènes qui passent les filtres natifs et les autres critères. Les groupes peuvent se chevaucher. Le total à la racine donne le résultat final avant pagination.
 5. Clique sur **Appliquer les groupes**, puis enregistre un raccourci ou une collection. Actualise tous les appareils avant de synchroniser les nouvelles règles.
 
 **ET** exige toutes les conditions, **OU** au moins une et **SAUF** aucune. Pour exclure uniquement les scènes qui remplissent deux conditions ensemble, place un groupe ET dans SAUF. Les flèches et la poignée déplacent les éléments dans leur groupe. Tu peux aussi copier ou suspendre une branche. Les groupes vides et les éléments suspendus sont ignorés. Limite de six niveaux et de 80 éléments, racine comprise.
 
-La taille additionne les fichiers distincts. Une taille inconnue ne satisfait aucune règle de taille. Chaque règle vidéo peut correspondre à un fichier différent de la scène. Utilise **Avancés** pour exiger un même fichier. Les étiquettes utilisent leur identifiant exact, les artistes et studios leur nom complet sans tenir compte de la casse. Le constructeur repère certaines contradictions directes dans un ET, dont des bornes de taille inversées. L’aperçu peut prendre du temps sur une grande bibliothèque et peut être annulé.
+La taille additionne les fichiers distincts. Une taille inconnue ne satisfait aucune règle de taille. Chaque règle vidéo peut correspondre à un fichier différent de la scène. Utilise **Fichier vidéo** pour exiger un même fichier. Les étiquettes utilisent leur identifiant exact, les artistes et studios leur nom complet sans tenir compte de la casse. Le constructeur repère certaines contradictions directes dans un ET, dont des bornes de taille inversées. L’aperçu peut prendre du temps sur une grande bibliothèque et peut être annulé.
 
 ## Filtres vidéo avancés
 
-Dans Scènes, ouvre **Avancés**. Ajoute jusqu’à vingt conditions sur l’orientation, la largeur, la hauteur, le ratio, la fréquence d’images, le codec vidéo ou audio, l’extension, la durée en minutes ou le débit en Mb/s. Clique sur **Appliquer les règles**. Les bornes sont inclusives. Le ratio accepte 16:9 ou 1,78 avec une tolérance de 1 %. Les alias H.265 et HEVC sont équivalents. Le raccourci 60 fps inclut 59,94 images/s. Pour le HDR, utilise un tag vérifié. Stash 0.32.1 ne propose aucun champ HDR dédié.
+Dans **Filtres → Plus de critères**, ouvre **Fichier vidéo**. Ajoute jusqu’à vingt conditions sur l’orientation, la largeur, la hauteur, le ratio, la fréquence d’images, le codec vidéo ou audio, l’extension, la durée en minutes ou le débit en Mb/s. Clique sur **Appliquer les règles**. Les bornes sont inclusives. Le ratio accepte 16:9 ou 1,78 avec une tolérance de 1 %. Les alias H.265 et HEVC sont équivalents. Le raccourci 60 fps inclut 59,94 images/s. Pour le HDR, utilise un tag vérifié. Stash 0.32.1 ne propose aucun champ HDR dédié.
 
 Un même fichier doit satisfaire tous les ET et au moins un OU si le groupe est rempli. Un SAUF sur un seul fichier écarte toute la scène. Une donnée inconnue ne valide aucune condition positive et ne déclenche aucune exclusion. Exemple avec ET paysage, OU H.264, OU HEVC, SAUF extension AVI. Les filtres natifs et les règles de tags se cumulent avant la pagination. La taille reste celle de toute la scène.
 
@@ -105,7 +107,7 @@ Enregistre un raccourci ou une collection intelligente pour retrouver tes règle
 
 ## Tags pondérés
 
-Dans Scènes, ouvrir **Tags pondérés** et choisir jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Régler les poids, le score minimum inclusif puis cliquer sur **Appliquer le classement**.
+Dans Scènes, ouvrir **Classer par tags** et choisir jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Régler les poids, le score minimum inclusif puis cliquer sur **Appliquer le classement**.
 
 - Les poids initiaux sont 60, 30 et 10. Les poids et le seuil acceptent des entiers de 0 à 100. Si des rôles positifs existent, la somme de leurs poids doit dépasser zéro. Score = 100 × max(0, poids positifs trouvés − pénalités) / somme des poids positifs. Avec seulement des exclusions et pénalités, le score de départ vaut 100. Avec trois tags, le premier et le troisième donnent 70 %. Si seuls les deux premiers tags sont sélectionnés, le premier donne 66,67 %. Le seuil est appliqué avant arrondi. À zéro, les conditions obligatoires et exclusions restent actives.
 - **Exiger tous les tags** impose chaque tag de rôle positif, même de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
@@ -114,7 +116,7 @@ Dans Scènes, ouvrir **Tags pondérés** et choisir jusqu’à dix tags par nom 
 
 ## Stockage
 
-Ouvrir **Stockage** dans Scènes pour analyser tous les résultats filtrés. Retirer la pastille Stockage rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
+Ouvrir **Filtres → Plus de critères → Analyse du stockage** dans Scènes pour analyser tous les résultats filtrés. Retirer la pastille Stockage rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
 
 - Les filtres portent sur le poids en Mo par minute et le débit total du fichier en Mb/s. Pour une scène multifichier, les tailles et les durées sont additionnées. Le débit est pondéré par la durée. Une mesure manquante exclut une scène seulement si le filtre en a besoin.
 - Jamais regardées demande un compteur de lectures à zéro et aucune durée de lecture ou position de reprise positive dans Stash. Les lecteurs externes peuvent ne pas signaler les lectures. Le raccourci des vidéos lourdes fixe un minimum modifiable de 5 Go.
@@ -131,3 +133,5 @@ Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 
 Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a été vérifié sur Stash 0.32.1 dans Docker avec une copie isolée du catalogue et les archives publiées.
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
+
+Le panneau de la 0.10.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

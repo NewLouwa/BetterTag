@@ -1,4 +1,4 @@
-# Guide de Better Tag 0.11.0
+# Guide de Better Tag 0.12.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -42,20 +42,21 @@ Les règles et la présentation des collections sont synchronisées. Les raccour
 
 Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
 
-Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. Sur la ligne **Filtres Stash**, **Tous les critères** ouvre la fenêtre de filtres complète de Stash et **Enregistrés** ouvre, enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
+Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres Stash** liste tes filtres enregistrés sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Tous les critères** ouvre la fenêtre de filtres complète de Stash et **Enregistrés** enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
 
 La version 0.11.0 retire les éditeurs de règles vidéo, de groupes ET / OU et d’analyse du stockage. Les raccourcis et collections qui les utilisent déjà fonctionnent toujours, et leurs pastilles peuvent être retirées. Passe par **Tous les critères** pour le codec, la résolution, la durée ou le nombre de lectures.
 
-Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs s’affichent en pastilles en haut. Clique sur une pastille pour en retirer un ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
+Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs, y compris ceux de Stash, s’affichent en pastilles en haut. Clique sur × pour en retirer un, sur le nom d’un critère Stash pour le modifier, ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
 
 ## Utilisation
 
 - Cliquer sur FR pour activer le français dans ce navigateur.
 - Renseigner le minimum, le maximum ou les deux. Choisir Mo/Go (décimal) ou Mio/Gio (binaire) puis Appliquer. Les bornes sont inclusives. Effacer retire uniquement les limites de taille. Les deux flèches sélectionnent le tri natif par taille.
+- **Nouveautés non organisées** affiche les scènes qui ne sont pas marquées comme organisées, les plus récentes d’abord. Il se combine avec les autres critères, par exemple une période. Clique à nouveau pour le retirer.
 - Ajoutées récemment classe les scènes par date de création de la fiche dans Stash, de la plus récente à la plus ancienne. Modifier une fiche ne change pas sa date de création.
 - Le menu Ajout permet de limiter la liste à aujourd’hui ou aux 7, 30 ou 90 derniers jours calendaires, aujourd’hui inclus. Il remplace le critère natif de création existant. Toute période le retire. Les périodes glissent au retour sur l’onglet ou dans les 30 secondes après minuit si la page reste visible. Choisir les dates fixe un intervalle inclusif. Le critère natif peut afficher le lendemain comme borne supérieure pour inclure toute la dernière journée.
 - Chaque miniature de la grille indique la date de création de la scène et la taille cumulée. Une requête récupère les dates de la page visible.
-- Utiliser les boutons rapides ou choisir une taille, une période et un tri. Saisir un nom unique et cliquer sur ☆ Enregistrer. Cliquer sur le raccourci pour le rappeler ou sur × pour le supprimer. Les autres critères natifs sont conservés. Réinitialiser efface les bornes et le critère de création en conservant la recherche et le tri.
+- Utiliser les boutons rapides ou choisir une taille, une période et un tri. Saisir un nom unique et cliquer sur ☆ Enregistrer. Cliquer sur le raccourci pour le rappeler ou sur × pour le supprimer. Les autres critères natifs sont conservés. Réinitialiser efface tous les critères actifs en conservant la recherche et le tri.
 - Cliquer sur Better Tag pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
 
 ## Âge du performer
@@ -106,4 +107,4 @@ Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a é
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
 
-Le panneau de la 0.11.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.
+Le panneau de la 0.12.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

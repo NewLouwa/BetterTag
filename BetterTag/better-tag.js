@@ -947,12 +947,30 @@
     const children=replace(props.children);
     return [{...props,children:placed?children:h(R.Fragment,null,children,tile)}];
   });
+  // Stash's saved filters as one-tap buttons. The native Saved menu still renames and deletes them.
+  function SavedList({filter,onPick}) {
+    const {data}=api.GQL.useFindSavedFiltersQuery({variables:{mode:'SCENES'}});
+    const items=(data?.findSavedFilters||[]).flatMap(item=>{
+      try {
+        const next=filter.clone();
+        next.configureFromSavedFilter(item);
+        next.currentPage=filter.currentPage;
+        const on=next.makeQueryParameters()===filter.makeQueryParameters();
+        return [{item,next,on}];
+      } catch(e) {return [];}
+    });
+    if(!items.length) return null;
+    return h('div',{className:'bt-saved-list'},...items.map(({item,next,on})=>
+      h('button',{key:item.id,type:'button','aria-pressed':on,className:'btn btn-sm '+(on?'btn-primary':'btn-secondary'),
+        onClick:()=>onPick(next.changePage(1))},item.name)));
+  }
   function Panel({toolbar,savedFilters,active,status,apply,tracks}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
     const [error,warn]=R.useState('');
     const t=(en,frText)=>fr?frText:en;
     const {filter,setFilter,listSelect}=toolbar;
+    const intl=api.libraries.Intl.useIntl();
     function submit(value,refresh=false,skipPage=false) {
       let range;
       try {range=storageOptions(value);} catch(e) {warn(e.message);return;}
@@ -975,6 +993,33 @@
       setFilter(next);
     }
     const current=filter.criteriaFor('created_at')[0];
+    const organized=filter.criteriaFor('organized')[0];
+    const inbox=organized?.value==='false'&&filter.sortBy==='created_at'&&filter.sortDirection==='DESC';
+    // Newest scenes still to organize. Other criteria stay, so it combines with them.
+    function toggleInbox() {
+      if(inbox) {listSelect.onSelectNone();setFilter(filter.replaceCriteria('organized',[]).changePage(1));return;}
+      const c=filter.makeCriterion('organized');
+      c.value='false';
+      const kept=filter.replaceCriteria('organized',[c]).changePage(1);
+      listSelect.onSelectNone();
+      if(active?.range.tags) submit({...active.draft,ranking:{...active.draft.ranking,order:'native'}},false,true);
+      const next=kept.setSortBy('created_at');
+      next.sortDirection='DESC';
+      setFilter(next);
+    }
+    function removeCriterion(c) {
+      const next=filter.clone(),index=filter.criteria.indexOf(c);
+      next.criteria=next.criteria.filter((x,i)=>i!==index);
+      listSelect.onSelectNone();
+      setFilter(next.changePage(1));
+    }
+    function reset() {
+      const next=updateDate(filter,null);
+      next.criteria=[];
+      switchTab('filters');open(false);
+      setFilter(next);
+      submit(empty,false,true);
+    }
     const [rule,remember]=R.useState(()=>read(sessionStorage,'period',null));
     const [fold,foldBar]=R.useState(()=>read(localStorage,'fold',false));
     const [presets,save]=R.useState(()=>read(localStorage,'presets',[]));
@@ -1208,12 +1253,21 @@
       current&&[t('Added','Ajout'),()=>added(null)],
       active?.range.age&&[t('Performer age ','Âge ')+(active.range.age.hi==null?'≥ '+active.range.age.lo:
         active.range.age.lo+' – '+active.range.age.hi),()=>submit({...active.draft,age:null})],
-      smart&&[collectionName,leave]
+      smart&&[collectionName,leave],
+      ...filter.criteria.filter(c=>c!==current).map(c=>[c.getLabel(intl),()=>removeCriterion(c),()=>toolbar.showEditFilter(c.criterionOption.type)])
     ].filter(Boolean);
     const row=(label,...controls)=>h('div',{className:'bt-line',role:'group','aria-label':label},
       h('span',{className:'bt-line-label'},label),h('div',{className:'bt-line-body'},...controls));
     function filterUI() {
       return h('div',{className:'bt-filters'},
+        row(t('Quick filter','Filtre rapide'),
+          button(t('New, not organized','Nouveautés non organisées'),toggleInbox,inbox,'bt-inbox')),
+        savedFilters!==undefined&&row(t('Stash filters','Filtres Stash'),
+          h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
+            title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
+            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':'')),
+          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Saved','Enregistrés'))}},savedFilters),
+          h(SavedList,{filter,onPick:next=>{listSelect.onSelectNone();setFilter(next);}})),
         row(t('Size','Taille'),
           ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
             button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}),
@@ -1249,11 +1303,6 @@
         row(t('Sort by','Trier par'),
           ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
           button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC')),
-        savedFilters!==undefined&&row(t('Stash filters','Filtres Stash'),
-          h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
-            title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
-            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':'')),
-          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Saved','Enregistrés'))}},savedFilters)),
         row(t('Shortcuts','Raccourcis'),
           ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
@@ -1279,10 +1328,13 @@
           status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
-      chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove],i)=>
+      chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove,edit],i)=>edit?
+        h('span',{key:i,className:'btn-group bt-native-chip'},
+          h('button',{type:'button',onClick:edit,title:t('Edit this filter','Modifier ce filtre'),className:'btn btn-sm btn-outline-info'},label),
+          h('button',{type:'button',onClick:remove,'aria-label':t('Remove ','Retirer ')+label,className:'btn btn-sm btn-outline-info'},'×')):
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
       h('div',{className:'bt-head-end'},
-        chips.length>0&&button(t('Reset','Réinitialiser'),()=>{switchTab('filters');added(null);submit(empty,false,true);},false,'bt-reset'),
+        chips.length>0&&button(t('Reset','Réinitialiser'),reset,false,'bt-reset'),
         button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang')),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>

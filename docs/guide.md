@@ -1,4 +1,4 @@
-# Better Tag 0.11.0 user guide
+# Better Tag 0.12.0 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -42,18 +42,19 @@ Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshot
 
 The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
 
-The saved filter and filter buttons of the Stash toolbar are in this panel too. On the **Stash filters** row, **All criteria** opens the full Stash filter window and **Saved** opens, saves, renames and deletes native saved filters. These contain Stash criteria only, not the Better Tag ones. The search field stays in the toolbar.
+The saved filter and filter buttons of the Stash toolbar are in this panel too. On the **Stash filters** row, your native saved filters are listed as buttons: select one to apply it. **All criteria** opens the full Stash filter window and **Saved** saves, renames and deletes native saved filters. These contain Stash criteria only, not the Better Tag ones. The search field stays in the toolbar.
 
 Version 0.11.0 removes the editors for video rules, AND / OR groups and storage analysis. Shortcuts and collections that already use them keep working, and their chips can still be removed. Use **All criteria** for codec, resolution, duration or play count.
 
-Switching tabs preserves active criteria, and a dot marks the tabs in use. Active criteria appear as chips at the top. Select a chip to remove one or **Reset** to clear them all. Collapse with **Better Tag**.
+Switching tabs preserves active criteria, and a dot marks the tabs in use. Active criteria, Stash's own included, appear as chips at the top. Select × to remove one, select the name of a Stash criterion to edit it, or use **Reset** to clear them all. Collapse with **Better Tag**.
 
 ## Use
 
 - Set an inclusive minimum, maximum or both, choose MB/GB (decimal) or MiB/GiB (binary), then Apply. Clear removes only the size limits. The two arrows select the native file size sort.
+- **New, not organized** shows scenes that are not marked as organized, newest added first. It combines with the other criteria, so add a period to limit it. Select it again to remove it.
 - Newest added first selects descending scene creation time. The Added menu sets the native creation date criterion for today or the last 7, 30 or 90 calendar days including today. Selecting a period replaces an existing creation date criterion. Any time removes it. Relative periods advance when the tab becomes visible or within 30 seconds of midnight while open. Choose dates for a fixed inclusive interval. The native Stash criterion may show the following date as the upper boundary because timestamps include the time of day.
 - Grid cards show the scene creation date and combined size. A single read fetches the visible page's dates.
-- Use quick buttons for common periods and sizes. Set size, period and sort, enter a unique name, then select ☆ Save. Click the shortcut to restore it or × to delete it. Other native criteria remain in place. Reset clears size and creation date, preserving search and sort.
+- Use quick buttons for common periods and sizes. Set size, period and sort, enter a unique name, then select ☆ Save. Click the shortcut to restore it or × to delete it. Other native criteria remain in place. Reset clears every active criterion, preserving search and sort.
 - Select Better Tag to collapse or expand the panel. Shortcuts, language and panel visibility are saved in this browser.
 - FR switches the plugin to French in this browser.
 
@@ -105,4 +106,4 @@ Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in D
 
 The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.
 
-The 0.11.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.
+The 0.12.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.

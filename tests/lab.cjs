@@ -121,6 +121,26 @@ let browser,page;
  await page.locator('.selected-items-info').waitFor();
  await panel.locator('.bt-stash-filter').waitFor();
  await page.goto(url+'/scenes?perPage=24');await panel.waitFor();await wait(800);
+ // Saved filters are listed as buttons, native criteria show as chips, and the quick filter toggles.
+ const chip=panel.locator('.bt-native-chip'),sortKey=()=>new URL(page.url()).searchParams.get('sortby');
+ await panel.locator('.bt-saved-list').getByText('Native red',{exact:true}).click();
+ await page.waitForURL(/q=Red/);
+ assert.equal(await panel.locator('.bt-saved-list [aria-pressed=true]').count(),1);
+ const done=(await gql('{findScenes(filter:{per_page:3,sort:"created_at",direction:DESC}){scenes{id}}}')).findScenes.scenes.map(x=>x.id);
+ const mark=value=>gql('mutation($i:[SceneUpdateInput!]!){scenesUpdate(input:$i){id}}',{i:done.map(id=>({id,organized:value}))});
+ await mark(true);
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();
+ await panel.locator('.bt-inbox').click();await page.waitForURL(/organized/);await chip.waitFor();await wait(800);
+ assert.equal(sortKey(),'created_at');
+ assert.equal(await page.locator('.filter-tags:visible').count(),0);
+ for(const id of done) assert.equal(await page.locator('.scene-card a[href^="/scenes/'+id+'?"]').count(),0);
+ await chip.locator('button').first().click();await page.locator('.modal.show').waitFor();
+ await page.keyboard.press('Escape');await page.locator('.modal.show').waitFor({state:'detached'});
+ await chip.locator('button').last().click();await chip.waitFor({state:'detached'});
+ await panel.locator('.bt-inbox').click();await chip.waitFor();
+ await panel.locator('.bt-reset').click();await chip.waitFor({state:'detached'});
+ await mark(false);
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();await wait(800);
  console.log('PASS native filters in the panel');
  const filters=()=>panel.locator('.bt-open-filters').click();
  // Shortcuts saved by older versions can hold storage, video and group criteria that have no editor any more.

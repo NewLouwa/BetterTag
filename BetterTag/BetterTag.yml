@@ -1,6 +1,6 @@
 name: Better Tag
 description: Build nested filters, manage tags, review duplicates, edit scene tags and filter smart collections. English / Français.
-version: 0.11.0
+version: 0.12.0
 ui:
   javascript:
     - tag-manager.js

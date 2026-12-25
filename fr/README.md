@@ -30,6 +30,10 @@ Si le catalogue est indisponible, télécharge [BetterTag-0.10.0.zip](https://gi
 
 </details>
 
+## Thème
+
+Compatible avec l’apparence par défaut de Stash et avec [Stash Ember](https://github.com/NewLouwa/StashEmber), le thème noir et orange disponible dans la même source **NewLouwa**. Testé avec Ember 0.8.1 en largeurs bureau et mobile.
+
 ## Combiner plusieurs filtres
 
 Dans **Scènes → Better Tag → Filtres → Groupes ET / OU**, garde **ET** à la racine. Ajoute une règle **Taille ≥ 5 Go**, un groupe **OU** pour **HEVC** ou **AV1**, puis un groupe **SAUF** pour les scènes déjà lues. Clique sur **Prévisualiser** pour vérifier le total avant d’appliquer. [Voir les étapes](guide.md#groupes-imbriqués).

@@ -50,7 +50,7 @@
 .bt-line-label { flex:0 0 8.5rem; padding-top:.3rem; font-weight:600; opacity:.85 }
 .bt-line-body { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0 }
 .bt-range { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem }
-.bt-section { margin:.1rem 0 .5rem; padding:.3rem .7rem .5rem; border:1px solid rgba(140,155,168,.3); border-radius:.35rem; background:rgba(140,155,168,.06) }
+.bt-section { margin:.1rem 0 .5rem; padding:.3rem .7rem .5rem; border:1px solid rgba(140,155,168,.3); border-radius:.35rem; background:rgba(145,145,145,.06) }
 .bt-section .bt-row:first-child { border-top:0 }
 @media(min-width:1200px) {
  .bt-filters { display:grid; grid-template-columns:3fr 2fr; column-gap:1.5rem }
@@ -79,6 +79,8 @@
 .bt-grid label { width:100% }
 .bt-grid small { opacity:.8 }
 .bt-chips { max-width:100%; font-size:.85rem }
+.bt-size .bt-chips button:not(:hover) { color:inherit; border-color:var(--primary,#137bb0) }
+.bt-size .bt-chips button:hover { color:white; border-color:var(--primary,#137bb0); background:rgba(140,140,140,.3) }
 .bt-size .bt-chips button { white-space:normal; overflow-wrap:anywhere; max-width:100% }
 .bt-tabs { display:flex; flex-wrap:wrap; flex-basis:100%; gap:.25rem; border-bottom:1px solid rgba(140,155,168,.35) }
 .bt-tabs button { border:0; background:transparent; color:inherit; opacity:.78; font-size:.92rem; padding:.45rem .8rem; border-bottom:3px solid transparent }
@@ -89,7 +91,7 @@
 @media(max-width:600px) { .bt-tabs button { flex:1 1 auto; padding:.4rem } }
 .bt-video { width:100%; min-width:0; font-size:.9rem }
 .bt-logic { width:100%; min-width:0 }
-.bt-group { border-left:3px solid var(--primary,#137bb0); padding:.4rem .1rem .4rem .65rem; margin:.35rem 0; background:rgba(127,149,164,.085) }
+.bt-group { border-left:3px solid var(--primary,#137bb0); padding:.4rem .1rem .4rem .65rem; margin:.35rem 0; background:rgba(145,145,145,.085) }
 .bt-group .bt-group { border-left-color:#58b7a4 }
 .bt-group .bt-group .bt-group { border-left-color:#bb95df }
 .bt-leaf,.bt-actions,.bt-logic .bt-row { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; min-width:0; margin:.25rem 0 }

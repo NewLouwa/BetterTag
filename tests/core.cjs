@@ -274,3 +274,34 @@ test('unused tag protection covers seven content categories and both directions 
  assert(manager.bare(row));assert(!manager.bare({...row,children:[{id:2}]}));
  for(const field of Object.keys(row).filter(k=>k.endsWith('_count')))assert(!manager.bare({...row,[field]:1}));
 });
+const {ageAt,sceneAges}=require('../BetterTag/better-tag.js');
+test('performer age counts completed years and handles birthdays, leap days and partial dates',()=>{
+ assert.equal(ageAt('1990-06-15','2020-06-14'),29);
+ assert.equal(ageAt('1990-06-15','2020-06-15'),30);
+ assert.equal(ageAt('1992-02-29','2021-02-28'),28);
+ assert.equal(ageAt('1992-02-29','2021-03-01'),29);
+ assert.equal(ageAt('1990','2020-03'),30);
+ for(const pair of [[null,'2020-01-01'],['1990-01-01',null],['','2020'],['unknown','2020']])assert.equal(ageAt(...pair),null);
+});
+test('scene age prefers production date, falls back to release and ignores unknown birthdates',()=>{
+ const performers=[{birthdate:'1990-01-01'},{birthdate:null}];
+ assert.deepEqual(sceneAges({production_date:'2015-05-01',date:'2020-05-01',performers}),[25]);
+ assert.deepEqual(sceneAges({production_date:null,date:'2020-05-01',performers}),[30]);
+ assert.deepEqual(sceneAges({production_date:null,date:null,performers}),[]);
+ assert.deepEqual(sceneAges({date:'2020-05-01',performers:[]}),[]);
+});
+test('age filter is inclusive, needs one matching performer and applies before pagination',async()=>{
+ const scene=(id,date,...born)=>({id:String(id),files:[],production_date:null,date,performers:born.map(birthdate=>({birthdate}))});
+ const scenes=[scene(1,'2020-01-01','1995-01-01'),scene(2,'2020-01-01','1990-01-01'),scene(3,'2020-01-01','1980-01-01','1992-01-01'),
+  scene(4,null,'1995-01-01'),scene(5,'2020-01-01',null),scene(6,'2020-01-01'),scene(7,'2020-01-01','2010-01-01')];
+ const rows=await collect(async()=>({count:scenes.length,scenes}),()=>{});
+ const pick=(min,max,filter={})=>select(rows,storageOptions({min:'',max:'',unit:1,age:{min,max}}),filter);
+ assert.deepEqual(pick('25','30').ids,[1,2,3]);
+ assert.deepEqual(pick('29','').ids,[2,3]);
+ assert.deepEqual(pick('','25').ids,[1]);
+ const page=pick('25','30',{page:2,per_page:2});
+ assert.equal(page.count,3);assert.deepEqual(page.ids,[3]);
+ assert.equal(storageOptions({min:'',max:'',unit:1,age:{min:'',max:''}}),null);
+ assert.throws(()=>pick('30','25'),/range/);
+ for(const bad of ['17','x','25.5','-1'])assert.throws(()=>pick(bad,''),/age/);
+});

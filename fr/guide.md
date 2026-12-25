@@ -52,6 +52,12 @@ Dans Scènes, les onglets **Filtres**, **Groupes**, **Avancés**, **Tags pondér
 - Utiliser les boutons rapides ou choisir une taille, une période et un tri. Saisir un nom unique et cliquer sur ☆ Enregistrer. Cliquer sur le raccourci pour le rappeler ou sur × pour le supprimer. Les autres critères natifs sont conservés. Réinitialiser efface les bornes et le critère de création en conservant la recherche et le tri.
 - Cliquer sur Better Tag pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
 
+## Âge du performer
+
+Dans **Filtres**, saisis un minimum, un maximum ou les deux sous **Âge du performer**, puis clique sur **Appliquer l’âge**. Les bornes sont des années entières, incluses, à partir de 18. L’âge est calculé à la date de production de la scène, sinon à sa date de sortie. Une scène est retenue si au moins un performer est dans la tranche.
+
+Les scènes sans aucune de ces dates, sans performer ou sans date de naissance connue sont ignorées quand le filtre est actif. Une date limitée à l’année ou au mois compte à partir de son premier jour, comme dans Stash. Les raccourcis et les collections enregistrent la tranche d’âge. Ce filtre nécessite Stash 0.32 ou plus récent.
+
 ## Limites
 
 La taille additionne les fichiers vidéo distincts indexés pour chaque scène. Elle peut dater du dernier scan. Les scènes de taille inconnue sont comptées à part et exclues si une borne est active. Le badge est arrondi, la comparaison se fait en octets.

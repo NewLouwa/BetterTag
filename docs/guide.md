@@ -51,6 +51,12 @@ In Scenes, **Filters**, **Groups**, **Advanced**, **Tag weights**, **Storage** a
 - Select Better Tag to collapse or expand the panel. Shortcuts, language and panel visibility are saved in this browser.
 - FR switches the plugin to French in this browser.
 
+## Performer age
+
+In **Filters**, enter a minimum, a maximum or both under **Performer age**, then choose **Apply age**. Bounds are inclusive whole years and start at 18. Age is calculated on the scene's production date, or its release date if there is no production date. A scene matches when at least one performer is in the range.
+
+Scenes without either date, without a performer or without a known birthdate are left out while the filter is active. Dates limited to a year or month count from their first day, as in Stash. Shortcuts and collections save the age range. This filter requires Stash 0.32 or later.
+
 ## Scope
 
 File size is the sum of distinct indexed video files per scene. It can lag behind disk changes until a scan. Missing sizes are counted separately and omitted when limits apply. Card badges are rounded. Bounds are compared in bytes.

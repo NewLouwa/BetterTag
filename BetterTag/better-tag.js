@@ -238,12 +238,38 @@
     const match=build(root,'g',0);
     return match?{match,refs}:null;
   }
+  // Partial Stash dates (YYYY or YYYY-MM) start on the first day, as in Stash.
+  function ageAt(birthdate,date) {
+    const parse=s=>/^(\d{4})(?:-(\d\d))?(?:-(\d\d))?$/.exec(s||'')?.slice(1).map(n=>Number(n||1));
+    const born=parse(birthdate),then=parse(date);
+    if(!born||!then) return null;
+    const before=then[1]<born[1]||(then[1]===born[1]&&then[2]<born[2]);
+    return then[0]-born[0]-Number(before);
+  }
+  function sceneAges(scene) {
+    const date=scene.production_date||scene.date;
+    return (scene.performers||[]).map(p=>ageAt(p.birthdate,date)).filter(n=>n!=null);
+  }
+  const adult=18;
+  function ageRange(spec) {
+    const parse=raw=>{
+      const text=String(raw??'').trim();
+      if(!text) return null;
+      if(!/^\d{1,3}$/.test(text)||Number(text)<adult) throw Error('age');
+      return Number(text);
+    };
+    const lo=parse(spec?.min),hi=parse(spec?.max);
+    if(lo==null&&hi==null) return null;
+    if(lo!=null&&hi!=null&&lo>hi) throw Error('range');
+    return {lo:lo??adult,hi};
+  }
   function storageOptions(draft) {
+    const age=ageRange(draft.age);
     const tags=weights(draft.ranking);
     const smart=draft.smart;
     const video=videoRules(draft.video);
     const logic=compileLogic(draft.logic);
-    const range=tags||smart||video||logic?{lo:null,hi:null,...bounds(draft),tags,smart,video,logic}:bounds(draft);
+    const range=tags||smart||video||logic||age?{lo:null,hi:null,...bounds(draft),tags,smart,video,logic,age}:bounds(draft);
     if(draft.exclusive&&range?.lo!=null) {
       range.lo+=1n;
       if(range.hi!=null&&range.lo>range.hi) throw Error('range');
@@ -324,7 +350,7 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options,tags,smart,video,logic},filter,catalog=[],tracks=null,counts=null) {
+  function select(rows,{lo,hi,options,tags,smart,video,logic,age},filter,catalog=[],tracks=null,counts=null) {
     if(logic?.refs.size){
       const ids=new Set(catalog.map(t=>t.id));
       for(const id of logic.refs)if(!ids.has(id))throw Error('missingTag');
@@ -334,12 +360,13 @@
     const result=rows.filter(r=>{
       if(video&&!video(r.dimensions))return false;
       if(!smartMatch(r,smart,tracks)) return false;
+      if(age&&!r.ages?.some(n=>n>=age.lo&&(age.hi==null||n<=age.hi))) return false;
       if(score) {
         const value=score(r.tagIds);
         if(value==null) return false;
         scores.set(r.id,value);
       }
-      return ((lo==null&&hi==null&&(options||tags||smart||video||logic))||
+      return ((lo==null&&hi==null&&(options||tags||smart||video||logic||age))||
       (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options))&&
         (!logic||logic.match(r,counts));
     });
@@ -376,6 +403,7 @@
         if (seen.has(scene.id)) throw Error('changed');
         seen.add(scene.id);
         const row='play_count' in scene?measurements(scene):{id:scene.id,bytes:size(scene.files)};
+        if('production_date' in scene) row.ages=sceneAges(scene);
         if(scene.captions) row.captions=scene.captions;
         if(scene.files?.[0]?.width!==undefined) row.dimensions=scene.files;
         if(scene.tags) row.tagIds=scene.tags.map(t=>t.id);
@@ -419,7 +447,7 @@
     return (bytes/1000**unit).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -448,19 +476,20 @@
     promise.catch(()=>{if(directory?.promise===promise) directory=null;});
     return promise;
   }
-  const minimal=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
+  // production_date requires Stash 0.32, so only the age filter requests it.
+  const minimal=age=>A.gql(`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{id files{id size duration @include(if:$technical) bit_rate @include(if:$technical) width @include(if:$dims) height @include(if:$dims)
         basename @include(if:$technical) video_codec @include(if:$technical) audio_codec @include(if:$technical) frame_rate @include(if:$technical)}
-      captions @include(if:$subs){language_code} tags @include(if:$withTags){id}}}
-  }`;
-  const detailed=A.gql`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
+      captions @include(if:$subs){language_code} tags @include(if:$withTags){id}${age?' date production_date performers{id birthdate}':''}}}
+  }`);
+  const detailed=age=>A.gql(`query FindScenes($filter:FindFilterType,$scene_filter:SceneFilterType,$withTags:Boolean!,$dims:Boolean!,$subs:Boolean!,$technical:Boolean!){
     findScenes(filter:$filter,scene_filter:$scene_filter){count scenes{
       id tags @include(if:$withTags){id} play_count play_duration resume_time files{id size duration bit_rate width @include(if:$dims) height @include(if:$dims)
         basename @include(if:$technical) video_codec @include(if:$technical) audio_codec @include(if:$technical) frame_rate @include(if:$technical)}
       captions @include(if:$subs){language_code}
-      studio{id name} performers{id name}
+      studio{id name} performers{id name${age?' birthdate':''}}${age?' date production_date':''}
     }}
-  }`;
+  }`);
   // Only the list's FindScenes observer uses the private cache. All other
   // operations keep the host client, including mutations and configuration.
   function scopedClient(parent,range,cache,report,tracks) {
@@ -477,11 +506,11 @@
         const dims=technical||!!range.smart?.uhd,subs=!!range.smart?.french;
         const catalog=range.tags||range.logic?.refs.size?await tagDirectory(parent):[];
         signal.throwIfAborted();
-        const key=JSON.stringify([base,scene_filter,details,withTags,dims,subs,technical]);
+        const key=JSON.stringify([base,scene_filter,details,withTags,dims,subs,technical,!!range.age]);
         if (cache.key!==key || Date.now()-cache.time>60000) {
           const rows=await collect(async page=>{
             signal.throwIfAborted();
-          return (await query(details?detailed:minimal,{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
+          return (await query((details?detailed:minimal)(!!range.age),{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
           },(n,total)=>{if(!signal.aborted) report({n,total});});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
@@ -666,7 +695,7 @@
         const catalog=range.tags||range.logic.refs.size?await tagDirectory(client):[];
         const rows=await collect(async page=>{
           signal.throwIfAborted();
-          return (await client.query({query:detailed,fetchPolicy:'no-cache',
+          return (await client.query({query:detailed(!!range.age),fetchPolicy:'no-cache',
             context:{queryDeduplication:false,fetchOptions:{signal}},
             variables:{scene_filter,filter:{...base,sort:'id',direction:'ASC',page,per_page:500},
               withTags:true,dims:true,technical:true,subs:!!range.smart?.french}})).data.findScenes;
@@ -1356,6 +1385,17 @@
     const input=(key,title)=>h('input',{className:'form-control form-control-sm',inputMode:'decimal',
       value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
+    function ageUI() {
+      const field=(key,label)=>h('input',{className:'form-control form-control-sm',inputMode:'numeric',maxLength:3,
+        value:draft.age?.[key]||'',placeholder:label,'aria-label':t('Performer age ','Âge du performer ')+label,'data-age':key,
+        onChange:e=>set({...draft,age:{min:'',max:'',...draft.age,[key]:e.target.value}})});
+      return h(R.Fragment,null,
+        h('strong',{title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
+          'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
+          t('Performer age','Âge du performer')),
+        field('min','Minimum'),field('max','Maximum'),
+        button(t('Apply age','Appliquer l’âge'),()=>submit(draft),true,'bt-apply-age'));
+    }
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
     const chips=[
       active?.range.logic&&[t('Groups','Groupes'),()=>submit({...active.draft,logic:null})],
@@ -1364,6 +1404,8 @@
       active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>submit({...active.draft,video:[]})],
       active?.range.tags&&['Tags',()=>submit({...active.draft,ranking:null})],
       current&&[t('Added','Ajout'),()=>added(null)],
+      active?.range.age&&[t('Performer age ','Âge ')+(active.range.age.hi==null?'≥ '+active.range.age.lo:
+        active.range.age.lo+' – '+active.range.age.hi),()=>submit({...active.draft,age:null})],
       smart&&[collectionName,leave]
     ].filter(Boolean);
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
@@ -1375,7 +1417,7 @@
       h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
           onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
       h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-      button(t('Clear','Effacer'),()=>submit({...empty,logic:draft.logic,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart})),
+      button(t('Clear','Effacer'),()=>submit({...empty,logic:draft.logic,video:draft.video,storage:draft.storage,ranking:draft.ranking,smart:draft.smart,age:draft.age})),
       ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
       button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC'),
       h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -1396,7 +1438,7 @@
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>{
             switchTab(id);
             if(id==='storage'&&!draft.storage)submit({...draft,storage:defaults});
-          }},label,(id==='logic'&&active?.range.logic||id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
+          }},label,(id==='filters'&&active?.range.age||id==='logic'&&active?.range.logic||id==='video'&&active?.range.video||id==='tags'&&active?.range.tags||id==='storage'&&active?.draft.storage||id==='collections'&&smart)?' •':''))),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       active&&h('span',{className:'bt-status',role:'status'},
@@ -1430,6 +1472,7 @@
         ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
           button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
             'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×')))),
+      !fold&&tab==='filters'&&h('div',{className:'bt-row bt-age'},ageUI()),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
       !fold&&tab==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
       !fold&&tab==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
@@ -1452,6 +1495,7 @@
         percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
         zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),
         target:t('Choose a target bitrate above zero.','Choisir un débit cible supérieur à zéro.'),
+        age:t('Use whole ages from 18.','Utilise un âge entier à partir de 18.'),
         range:t('Minimum exceeds maximum.','Le minimum dépasse le maximum.'),
         dates:t('Choose a valid start and end date.','Vérifier les deux dates et leur ordre.'),
         storage:t('Browser storage unavailable.','Stockage du navigateur indisponible.'),

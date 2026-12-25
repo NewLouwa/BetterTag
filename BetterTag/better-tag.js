@@ -555,69 +555,6 @@
   }
 
   const empty={min:'',max:'',unit:1};
-  function Storage({draft,set,submit,status,active,fr,t,button}) {
-    const o=draft.storage,stats=status.stats;
-    const [type,changeType]=R.useState('studio');
-    const [search,searchFor]=R.useState('');
-    const [limit,show]=R.useState(6);
-    const edit=values=>set({...draft,storage:{...o,...values}});
-    const apply=values=>submit({...draft,storage:{...o,...values}});
-    const field=(id,title)=>h('label',{key:id},title,
-      h('input',{className:'form-control form-control-sm',inputMode:'decimal',placeholder:'—',
-        'data-field':id,value:o[id],onChange:e=>edit({[id]:e.target.value})}));
-    const metric=(label,value,detail)=>h('div',{className:'bt-metric'},h('span',null,label),
-      h('strong',null,value),h('small',null,detail));
-    function format(n) {
-      if(n==null) return '—';
-      const i=n>=1e12?3:n>=1e9?2:n>=1e6?1:0;
-      return (n/10**(3*i+3)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+
-        (fr?['ko','Mo','Go','To']:['kB','MB','GB','TB'])[i];
-    }
-    const missing=type==='studio'?t('No studio','Sans studio'):t('No performer','Sans interprète');
-    const groups=(stats?(type==='studio'?stats.studios:stats.people):[])
-      .filter(x=>(x.name||missing).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-    const changed=JSON.stringify(active?.draft)!==JSON.stringify(draft);
-    return h('section',{className:'bt-storage','aria-label':t('Storage','Stockage')},
-      h('div',{className:'bt-row'},
-        h('strong',null,t('Size / minute (MB)','Poids / minute (Mo)')),
-        field('minuteMin','Min'),field('minuteMax','Max'),
-        h('strong',null,t('File bitrate (Mb/s)','Débit fichier (Mb/s)')),
-        field('rateMin','Min'),field('rateMax','Max'),
-        field('target',t('Target (Mb/s)','Cible (Mb/s)')),
-        h('label',null,h('input',{type:'checkbox',checked:o.unseen,onChange:()=>apply({unseen:!o.unseen})}),
-          t('Never played','Jamais regardées')),
-        h('label',null,h('input',{type:'checkbox',checked:o.gains,onChange:()=>apply({gains:!o.gains})}),
-          t('Positive savings only','Gain positif uniquement')),
-        button(t('Large & unplayed ≥ 5 GB','Jamais regardées ≥ 5 Go'),
-          ()=>submit({...draft,min:'5',max:'',exclusive:false,unit:1,storage:{...o,unseen:true}})),
-        o.group&&button((o.group.name||missing)+' ×',()=>apply({group:null}),true),
-        button(t('Calculate','Calculer'),()=>apply({}),true,'bt-calculate'),
-        button(t('Clear metrics','Effacer les critères de stockage'),()=>submit({...draft,storage:defaults}))),
-      h('small',null,t('Total bitrate including audio. Estimates only. No files are changed.',
-        'Débit total, audio compris. Estimation uniquement. Aucun fichier modifié.')),
-      changed&&h('strong',null,t(' · Calculate to update results',' · Cliquer sur Calculer pour actualiser')),
-      stats&&h(R.Fragment,null,
-        h('div',{className:'bt-metrics'},
-          metric(t('Unique files','Fichiers distincts'),format(stats.total),stats.count+t(' scenes',' scènes')),
-          metric(t('Mean per scene','Moyenne par scène'),format(stats.average),stats.unknown+t(' unknown sizes',' tailles inconnues')),
-          metric(t('Never played','Jamais regardées'),format(stats.unseenBytes),stats.unseen+t(' scenes',' scènes')),
-          metric(t('Estimated saving','Gain estimé'),format(stats.saving),
-            stats.eligible+t(' files at ',' fichiers à ')+String(stats.target).replace('.',fr?',':'.')+' Mb/s')),
-        stats.missing>0&&h('small',null,stats.missing+t(' files without duration omitted from savings.',' fichiers sans durée exclus du gain.')),
-        h('div',{className:'bt-row'},
-          h('strong',null,t('Space by','Espace par')),
-          ...[['studio','Studio'],['performer',t('Performer','Interprète')]].map(([key,label])=>
-            button(label,()=>{changeType(key);show(6);searchFor('');},type===key)),
-          h('input',{type:'search',className:'form-control form-control-sm',placeholder:t('Find a name','Rechercher un nom'),
-            value:search,onChange:e=>{searchFor(e.target.value);show(6);}}),
-          h('small',null,t('Select a name to filter. Group totals may overlap.',
-            'Cliquer sur un nom pour filtrer. Un même fichier peut figurer dans plusieurs groupes.'))),
-        h('div',{className:'bt-groups'},groups.slice(0,limit).map(g=>
-          h('button',{key:g.id,type:'button',className:'btn btn-secondary btn-sm',
-            onClick:()=>apply({group:{type,id:g.id,name:g.name||missing}})},
-            h('span',null,g.name||missing),h('small',null,g.count+' · '+format(g.bytes))))),
-        groups.length>limit&&button(t('Show more','Afficher plus'),()=>show(limit+12))));
-  }
   function TagSlot({slot,index,t,tags,update,share}) {
     const [query,search]=R.useState('');
     const [open,toggle]=R.useState(false);
@@ -669,142 +606,6 @@
         'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,disabled:slot.mode==='except',value:slot.weight,
         onChange:e=>update({weight:e.target.value})}),
       h('small',null,share+' %'));
-  }
-  function LogicEditor({draft,set,submit,t,button,filter,tracks,warn}){
-    const client=A.useApolloClient(),run=R.useRef(null),drag=R.useRef(null);
-    const [stats,show]=R.useState(null),[tags,list]=R.useState([]);
-    const base=filter.makeFindFilter(),scene_filter=filter.makeFilter();
-    const fingerprint=JSON.stringify([draft,base,scene_filter]);
-    R.useEffect(()=>{show(null);return ()=>run.current?.abort();},[fingerprint,tracks]);
-    const root=draft.logic||{op:'and',children:[]};
-    const hasTags=JSON.stringify(root).includes('"field":"tag"');
-    R.useEffect(()=>{
-      let live=true;
-      if(hasTags)tagDirectory(client).then(data=>{
-        if(live)list([...data].sort((a,b)=>a.name.localeCompare(b.name)));
-      }).catch(()=>{if(live)warn('missingTag');});
-      return ()=>{live=false;};
-    },[hasTags,client]);
-    async function preview(){
-      run.current?.abort();
-      const controller=run.current=new AbortController(),signal=controller.signal;
-      try{
-        warn('');show({busy:true});
-        const range=storageOptions(draft);
-        if(!range?.logic)throw Error('logic');
-        const catalog=range.tags||range.logic.refs.size?await tagDirectory(client):[];
-        const rows=await collect(async page=>{
-          signal.throwIfAborted();
-          return (await client.query({query:detailed(!!range.age),fetchPolicy:'no-cache',
-            context:{queryDeduplication:false,fetchOptions:{signal}},
-            variables:{scene_filter,filter:{...base,sort:'id',direction:'ASC',page,per_page:500},
-              withTags:true,dims:true,technical:true,subs:!!range.smart?.french}})).data.findScenes;
-        },(n,total)=>{if(!signal.aborted)show({busy:true,n,total});});
-        signal.throwIfAborted();
-        const counts={};
-        const {count}=select(rows,range,base,catalog,tracks,counts);
-        show({count,counts});
-      }catch(e){if(!signal.aborted){show(null);warn(['number','range','video','logic','conflict','missingTag'].includes(e.message)?e.message:'preview');}}
-    }
-    function change(next){
-      const size=n=>1+(n.children||[]).reduce((s,c)=>s+size(c),0);
-      if(size(next)>80){warn('limit');return;}
-      warn('');set({...draft,logic:next});
-    }
-    function choice(options,value,onChange,label,cls){
-      return h('select',{value,onChange:e=>onChange(e.target.value),'aria-label':label,className:'form-control form-control-sm '+cls},
-        ...Object.entries(options).map(([v,name])=>h('option',{key:v,value:v},t(...name))));
-    }
-    function render(node,key,replace,siblings,index){
-      const edit=patch=>replace({...node,...patch});
-      const group=!!node.children;
-      const move=from=>{
-        const copy=siblings.items.slice();
-        copy.splice(index,0,copy.splice(from,1)[0]);siblings.update(copy);
-      };
-      const controls=siblings&&h('div',{className:'bt-actions'},
-        h('span',{draggable:true,onDragStart:e=>{drag.current={key:siblings.key,index};e.dataTransfer.setData('text/plain',key);},
-          onDragEnd:()=>{drag.current=null;},title:t('Drag to reorder','Glisser pour déplacer')},'⠿'),
-        index>0&&button('↑',()=>move(index-1)),
-        index<siblings.items.length-1&&button('↓',()=>move(index+1)),
-        button(node.off?t('Enable','Activer'):t('Pause','Suspendre'),()=>edit({off:!node.off})),
-        button(t('Copy','Copier'),()=>{const items=siblings.items.slice();items.splice(index+1,0,structuredClone(node));siblings.update(items);}),
-        button(t('Remove','Retirer'),()=>siblings.update(siblings.items.filter((_,i)=>i!==index))));
-      const props={key,className:(group?'bt-group':'bt-leaf')+(node.off?' bt-paused':''),
-        onDragOver:e=>{if(siblings&&drag.current?.key===siblings.key)e.preventDefault();},
-        onDrop:e=>{if(siblings&&drag.current?.key===siblings.key){e.preventDefault();e.stopPropagation();move(drag.current.index);drag.current=null;}}};
-      if(group){
-        const items=node.children,update=children=>edit({children});
-        return h('div',props,
-          h('div',{className:'bt-row'},
-            choice(operators,node.op,op=>edit({op}),t('Group ','Groupe ')+key,'bt-g-op'),
-            stats?.counts&&h('strong',null,stats.counts[key]??(node.off?'—':0)),
-            button(t('+ Rule','+ Règle'),()=>update([...items,{field:'size',cmp:'min',value:'5'}]),false,'bt-g-rule'),
-            key.split('.').length<6&&button(t('+ Group','+ Groupe'),()=>update([...items,{op:'or',children:[]}]),false,'bt-g-add'),
-            controls),
-          ...items.map((child,i)=>render(child,key+'.'+i,next=>update(items.map((item,j)=>i===j?next:item)),{items,key,update},i)));
-      }
-      const {field,cmp,value}=node,label=t(...logicFields[field])+' '+key;
-      const numeric=field==='size'||numericField(field);
-      const opts=field==='orientation'?orientations:field==='watched'?{yes:['Played','Lue'],no:['Unplayed','Non lue']}:null;
-      return h('div',props,
-        choice(logicFields,field,f=>edit({field:f,value:f==='orientation'?'wide':f==='watched'?'yes':'',cmp:'min'}),t('Field ','Champ ')+key,'bt-g-field'),
-        numeric&&choice({min:['≥','≥'],max:['≤','≤'],eq:['=','=']},cmp,v=>edit({cmp:v}),t('Compare ','Comparer ')+key,'bt-g-cmp'),
-        field==='tag'?h('select',{className:'form-control form-control-sm bt-g-value',value,'aria-label':label,onChange:e=>edit({value:e.target.value})},
-          h('option',{value:''},t('Choose tag','Choisir une étiquette')),
-          value&&!tags.some(x=>x.id===value)&&h('option',{value},'#'+value),
-          ...tags.map(x=>h('option',{key:x.id,value:x.id},x.name+(x.aliases?.length?' · '+x.aliases.join(', '):'')))):
-        opts?choice(opts,value,v=>edit({value:v}),label,'bt-g-value'):
-        h('input',{className:'form-control form-control-sm bt-g-value',value,'aria-label':label,maxLength:160,
-          inputMode:numeric?'decimal':'text',placeholder:({ratio:'16:9',video_codec:'HEVC',extension:'mkv'})[field]||label,onChange:e=>edit({value:e.target.value})}),controls);
-    }
-    return h('div',{className:'bt-logic'},
-      h('small',null,t('AND matches all, OR any, EXCEPT none. Empty and paused groups are ignored. Each rule checks the whole scene.',
-        'ET exige tout, OU au moins un, SAUF aucun. Les groupes vides ou suspendus sont ignorés. Chaque règle porte sur la scène entière.')),
-      render(root,'g',change),
-      h('div',{className:'bt-row'},
-        button(stats?.busy?t('Cancel','Annuler'):t('Preview counts','Prévisualiser'),()=>{if(stats?.busy){run.current.abort();show(null);}else preview();},false,'bt-g-preview'),
-        h('strong',{role:'status',className:'bt-g-count'},stats?.busy?(stats.n||0)+' / '+(stats.total??'…'):stats?stats.count+t(' scenes',' scènes'):''),
-        button(t('Apply groups','Appliquer les groupes'),()=>submit(draft),true,'bt-g-apply'),
-        button(t('Clear groups','Effacer les groupes'),()=>submit({...draft,logic:null}),false,'bt-g-clear')));
-  }
-  function VideoEditor({draft,set,submit,t,button}) {
-    const rows=draft.video||[];
-    function change(video){set({...draft,video});}
-    function add(op,field='orientation',value='wide'){
-      change([...rows,{op,field,cmp:'min',value}]);
-    }
-    function selectField(options,value,edit,label,cls){
-      return h('select',{className:'form-control form-control-sm '+cls,value,'aria-label':label,onChange:e=>edit(e.target.value)},
-        ...Object.entries(options).map(([k,v])=>h('option',{key:k,value:k},t(...v))));
-    }
-    return h('section',{className:'bt-video'},
-      h('div',{className:'bt-row'},h('strong',null,t('Video rules','Règles vidéo')),
-        h('small',null,t('One file must match all AND rules and at least one OR if present. EXCEPT vetoes the whole scene.',
-          'Un même fichier doit respecter tous les ET et au moins un OU si présent. Un SAUF sur un fichier exclut la scène.'))),
-      ...rows.map(({op,field,cmp,value},i)=>{
-        const edit=patch=>change(rows.map((r,j)=>j===i?{...r,...patch}:r));
-        const label=t(...videoFields[field])+' '+(i+1);
-        return h('div',{className:'bt-rule',key:i},
-          selectField(operators,op,v=>edit({op:v}),t('Logic ','Logique ')+(i+1),'bt-op'),
-          selectField(videoFields,field,v=>edit({field:v,value:v==='orientation'?'wide':'',cmp:'min'}),t('Field ','Champ ')+(i+1),'bt-field'),
-          numericField(field)&&selectField({min:['≥','≥'],max:['≤','≤'],eq:['=','=']},cmp,v=>edit({cmp:v}),t('Comparison ','Comparaison ')+(i+1),'bt-cmp'),
-          field==='orientation'?selectField(orientations,value,v=>edit({value:v}),label,'bt-value'):
-          h('input',{className:'form-control form-control-sm bt-value',value,'aria-label':label,maxLength:40,
-            inputMode:numericField(field)?'decimal':'text',placeholder:({ratio:'16:9 ±1%',extension:'mkv',video_codec:'HEVC',audio_codec:'AAC'})[field]||'0',
-            onChange:e=>edit({value:e.target.value})}),
-          h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove rule ','Retirer la règle ')+(i+1),
-            onClick:()=>change(rows.filter((_,j)=>j!==i))},'×'));
-      }),
-      h('div',{className:'bt-row'},
-        rows.length<20&&Object.entries(operators).map(([op,label])=>h('button',{key:op,className:'btn btn-sm btn-secondary bt-add-'+op,type:'button',onClick:()=>add(op)},'+ '+t(...label))),
-        rows.length<20&&button('+ HEVC',()=>add('and','video_codec','HEVC')),
-        rows.length<20&&button('+ 60 fps',()=>add('and','frame_rate','59.94')),
-        rows.length<20&&button('+ 16:9',()=>add('and','ratio','16:9')),
-        button(t('Apply rules','Appliquer les règles'),()=>submit(draft),true,'bt-apply-video'),
-        button(t('Clear rules','Effacer les règles'),()=>submit({...draft,video:[]}))),
-      h('small',null,t('Use 16:9 or 1.78 for ratios (±1%). FPS and bitrate use indexed values. For HDR use a verified tag.',
-        'Ratio au format 16:9 ou 1,78 (±1 %). Fréquence et débit indexés. Pour le HDR, utilise un tag vérifié.')));
   }
   function TagEditor({draft,set,submit,active,t,fr,button}) {
     const client=A.useApolloClient();
@@ -1217,22 +1018,11 @@
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
     },[period,monthly,signature,filter]);
     const [library,setLibrary]=R.useState(()=>read(localStorage,'collections',[]));
-    // Up to 0.9, groups, video rules and storage were tabs. Reopen them as sections of Filters.
-    const sections=['video','logic','storage'];
     const [tab,selectTab]=R.useState(()=>{
       const saved=read(localStorage,'tab',active?.draft.smart?'collections':'filters');
       return ['tags','collections'].includes(saved)?saved:'filters';
     });
-    const [section,openSection]=R.useState(()=>{
-      const saved=read(localStorage,'section',read(localStorage,'tab',''));
-      return sections.includes(saved)?saved:'';
-    });
     function switchTab(id){write(localStorage,'tab',id);selectTab(id);}
-    function toggleSection(id){
-      const next=section===id?'':id;
-      write(localStorage,'section',next);openSection(next);
-      if(next==='storage'&&!draft.storage)submit({...draft,storage:defaults});
-    }
     const [title,setTitle]=R.useState('');
     const [flags,choose]=R.useState(()=>active?.draft.smart||{});
     const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
@@ -1423,9 +1213,6 @@
     const row=(label,...controls)=>h('div',{className:'bt-line',role:'group','aria-label':label},
       h('span',{className:'bt-line-label'},label),h('div',{className:'bt-line-body'},...controls));
     function filterUI() {
-      const extras=[['video',t('Video file','Fichier vidéo'),active?.range.video],
-        ['logic',t('AND / OR groups','Groupes ET / OU'),active?.range.logic],
-        ['storage',t('Storage analysis','Analyse du stockage'),active?.draft.storage]];
       return h('div',{className:'bt-filters'},
         row(t('Size','Taille'),
           ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
@@ -1462,20 +1249,12 @@
         row(t('Sort by','Trier par'),
           ...['ASC','DESC'].map((d,i)=>button((i?'↓ ':'↑ ')+t('Size','Taille'),()=>sort(d),filter.sortBy==='filesize'&&filter.sortDirection===d)),
           button(t('Newest added first','Ajoutées récemment'),()=>sort('DESC','created_at'),filter.sortBy==='created_at'&&filter.sortDirection==='DESC')),
-        row(t('More criteria','Plus de critères'),
-          ...extras.map(([id,label,on])=>h('button',{key:id,type:'button','aria-expanded':section===id,
-            className:'btn btn-sm btn-secondary bt-open-'+id,onClick:()=>toggleSection(id)},
-            (section===id?'▾ ':'▸ ')+label+(on?' •':''))),
-          savedFilters!==undefined&&h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
+        savedFilters!==undefined&&row(t('Stash filters','Filtres Stash'),
+          h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
             title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
-            t('All Stash criteria…','Tous les critères Stash…')+(filter.count()?' ('+filter.count()+')':''))),
-        section&&h('div',{className:'bt-section'},
-          section==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
-          section==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
-          section==='storage'&&(draft.storage?h(Storage,{draft,set,submit,status,active,fr,t,button}):
-            button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})))),
+            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':'')),
+          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Saved','Enregistrés'))}},savedFilters)),
         row(t('Shortcuts','Raccourcis'),
-          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Stash filters','Filtres Stash'))}},savedFilters),
           ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
               'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×'))),
@@ -1503,7 +1282,7 @@
       chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove],i)=>
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
       h('div',{className:'bt-head-end'},
-        chips.length>0&&button(t('Reset','Réinitialiser'),()=>{switchTab('filters');write(localStorage,'section','');openSection('');added(null);submit(empty,false,true);},false,'bt-reset'),
+        chips.length>0&&button(t('Reset','Réinitialiser'),()=>{switchTab('filters');added(null);submit(empty,false,true);},false,'bt-reset'),
         button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang')),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>

@@ -34,10 +34,6 @@ If the catalog is unavailable, download [BetterTag-0.11.0.zip](https://github.co
 
 Works with the default Stash look and with [Stash Ember](https://github.com/NewLouwa/StashEmber), the black and orange theme from the same **NewLouwa** source. Tested with Ember 0.8.1 on desktop and mobile widths.
 
-## Combine filters
-
-Open **Scenes → Better Tag → Filters → AND / OR groups**. Keep **AND** at the top. Add **Size ≥ 5 GB**, an **OR** group for **HEVC** or **AV1**, and an **EXCEPT** group for played scenes. Choose **Preview counts** to check the total before applying. [Walk through the example](docs/guide.md#nested-groups).
-
 ## First collection
 
 Build a list of scenes tagged **Forest** that were added in the last 30 days. Pick any tag in your own library.
@@ -70,7 +66,7 @@ Open **Better Tag → Duplicates → Compare**. Review the source, destination a
 | A collection looks stale | Reopen it. Periodic refresh pauses while the tab is hidden or cards are selected. |
 | Device pairing is unavailable | Use HTTPS or localhost. Sync is optional and covers collections only. JSON transfer also works. |
 
-The interface starts in English. Click **FR** in Scenes to switch this browser to French. The [user guide](docs/guide.md) covers tag weights, hierarchy, storage estimates, sync and test procedures.
+The interface starts in English. Click **FR** in Scenes to switch this browser to French. The [user guide](docs/guide.md) covers tag weights, hierarchy, sync and test procedures.
 
 ## License
 

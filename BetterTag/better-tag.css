@@ -27,19 +27,7 @@
 .bt-results button:hover,.bt-results button[aria-selected=true] { background:var(--primary,#147bb8); color:white }
 .bt-tags .bt-row { margin:.35rem 0 }
 .bt-score { position:absolute; top:2.1rem; left:.5rem; padding:.12rem .4rem; color:white; background:#115f55; font-size:.8rem; font-weight:600; border-radius:.25rem; pointer-events:none }
-.bt-storage { width:100%; min-width:0; font-size:.9rem }
 .bt-card-metrics { display:block; font-size:.8rem; padding:.2rem .5rem; font-variant-numeric:tabular-nums }
-.bt-storage label { display:flex; align-items:center; gap:.3rem; margin:0 }
-.bt-size .bt-storage input[data-field] { width:5rem }
-.bt-storage .bt-row { margin:.4rem 0 }
-.bt-metrics,.bt-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.45rem; margin:.6rem 0 }
-.bt-metric { display:flex; flex-direction:column; padding:.5rem .8rem; background:rgba(125,150,170,.12); border-radius:.3rem }
-.bt-size .bt-metric strong { font-size:1.25rem; font-variant-numeric:tabular-nums }
-.bt-groups .btn { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0 }
-.bt-groups span { overflow:hidden; text-overflow:ellipsis }
-.bt-storage small { font-size:.82rem; opacity:.88 }
-.bt-storage button { white-space:normal }
-.bt-groups button.btn { white-space:nowrap }
 .bt-size .bt-toggle { font-weight:600; background:transparent; border:0; color:inherit }
 .bt-fold > :not(.bt-toggle):not(span) { display:none }
 .bt-row { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; width:100%; border-top:1px solid rgba(140,155,168,.25); padding-top:.45rem }
@@ -50,11 +38,8 @@
 .bt-line-label { flex:0 0 8.5rem; padding-top:.3rem; font-weight:600; opacity:.85 }
 .bt-line-body { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:.4rem; min-width:0 }
 .bt-range { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem }
-.bt-section { margin:.1rem 0 .5rem; padding:.3rem .7rem .5rem; border:1px solid rgba(140,155,168,.3); border-radius:.35rem; background:rgba(145,145,145,.06) }
-.bt-section .bt-row:first-child { border-top:0 }
 @media(min-width:1200px) {
  .bt-filters { display:grid; grid-template-columns:3fr 2fr; column-gap:1.5rem }
- .bt-section { grid-column:1/-1 }
 }
 .bt-size .bt-save input.form-control { width:11rem }
 .bt-stash-saved .dropdown-toggle { padding:.25rem .5rem; font-size:.875rem; line-height:1.5; border-radius:.2rem }
@@ -91,29 +76,10 @@
 .bt-sync small:last-child { flex-basis:100% }
 .bt-sync .bt-code { max-width:100%; width:18rem }
 @media(max-width:600px) { .bt-tabs button { flex:1 1 auto; padding:.4rem } }
-.bt-video { width:100%; min-width:0; font-size:.9rem }
-.bt-logic { width:100%; min-width:0 }
-.bt-group { border-left:3px solid var(--primary,#137bb0); padding:.4rem .1rem .4rem .65rem; margin:.35rem 0; background:rgba(145,145,145,.085) }
-.bt-group .bt-group { border-left-color:#58b7a4 }
-.bt-group .bt-group .bt-group { border-left-color:#bb95df }
-.bt-leaf,.bt-actions,.bt-logic .bt-row { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; min-width:0; margin:.25rem 0 }
-.bt-actions { margin-left:auto }
-.bt-actions span { cursor:grab; font-size:1.3rem }
-.bt-logic .form-control { flex:0 1 10rem; min-width:0; max-width:100% }
-.bt-logic .bt-g-value { flex:1 1 9rem }
-.bt-logic .bt-g-op { flex-basis:7rem }
-.bt-logic .bt-g-cmp { flex-basis:4rem }
-.bt-paused { border-left:3px dashed gray; background:rgba(100,100,100,.18) }
-.bt-paused .form-control { opacity:.65 }
-@media(max-width:600px){.bt-group{padding-left:.3rem}.bt-actions{margin-left:0}.bt-logic .btn{white-space:normal}}
-.bt-rule,.bt-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
-.bt-rule .bt-value.form-control { flex:1; min-width:7rem; max-width:16rem }
-.bt-rule .bt-field.form-control { max-width:100% }
+.bt-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
 .bt-tag-rule { min-width:0; border-top:1px solid rgba(140,155,168,.3); padding:.2rem }
 .bt-mode-row { justify-content:space-between }
 .bt-mode-row .bt-mode { max-width:80% }
-.bt-video .bt-row button { white-space:normal }
-@media(max-width:600px) { .bt-rule { border-bottom:1px solid rgba(140,155,168,.3); padding-bottom:.45rem } .bt-size .bt-rule .bt-field { flex:1 1 60%; min-width:7rem } }
 .bt-video-tags { display:flex; flex-wrap:wrap; gap:.3rem; padding:.35rem 0; position:relative; z-index:2; max-width:100% }
 .bt-video-tags a,.bt-video-tags button { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:inherit; font-size:.78rem; padding:.15rem .45rem; border:1px solid rgba(140,165,190,.4); border-radius:1rem; background:rgba(140,165,190,.13) }
 .bt-video-tags a:hover,.bt-video-tags button:hover { color:white; background:var(--primary,#137bb0); text-decoration:none }

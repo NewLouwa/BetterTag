@@ -34,10 +34,6 @@ Si le catalogue est indisponible, télécharge [BetterTag-0.11.0.zip](https://gi
 
 Compatible avec l’apparence par défaut de Stash et avec [Stash Ember](https://github.com/NewLouwa/StashEmber), le thème noir et orange disponible dans la même source **NewLouwa**. Testé avec Ember 0.8.1 en largeurs bureau et mobile.
 
-## Combiner plusieurs filtres
-
-Dans **Scènes → Better Tag → Filtres → Groupes ET / OU**, garde **ET** à la racine. Ajoute une règle **Taille ≥ 5 Go**, un groupe **OU** pour **HEVC** ou **AV1**, puis un groupe **SAUF** pour les scènes déjà lues. Clique sur **Prévisualiser** pour vérifier le total avant d’appliquer. [Voir les étapes](guide.md#groupes-imbriqués).
-
 ## Première collection
 
 Retrouve les scènes portant le tag **Forest** ajoutées ces 30 derniers jours. Choisis une étiquette de ta bibliothèque pour essayer.
@@ -70,7 +66,7 @@ Ouvre **Better Tag → Doublons → Comparer**. Vérifie la source, la cible et 
 | Les résultats d’une collection semblent anciens | Rouvre-la. L’actualisation périodique se met en pause si l’onglet est masqué ou si des cartes sont sélectionnées. |
 | L’association des appareils est indisponible | Utilise HTTPS ou localhost. La synchronisation facultative concerne les collections. Le transfert JSON reste disponible. |
 
-L’interface démarre en anglais. Clique sur **FR** dans Scènes pour passer ce navigateur en français. Le [guide complet](guide.md) détaille la pondération, la hiérarchie, les estimations de stockage, la synchronisation et les tests.
+L’interface démarre en anglais. Clique sur **FR** dans Scènes pour passer ce navigateur en français. Le [guide complet](guide.md) détaille la pondération, la hiérarchie, la synchronisation et les tests.
 
 ## Licence
 

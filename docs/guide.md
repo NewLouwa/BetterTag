@@ -2,7 +2,7 @@
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
-[Navigation](#navigation) · [Tag management](#tag-management) · [Collection library](#collection-library) · [Device sync and tabs](#device-sync-and-tabs) · [Use](#use) · [Scope](#scope) · [Smart collections](#smart-collections) · [Advanced video filters](#advanced-video-filters) · [Tag logic](#tag-logic) · [Tag weights](#tag-weights) · [Storage](#storage) · [Tests](#tests)
+[Navigation](#navigation) · [Tag management](#tag-management) · [Collection library](#collection-library) · [Device sync and tabs](#device-sync-and-tabs) · [Use](#use) · [Scope](#scope) · [Smart collections](#smart-collections) · [Tag logic](#tag-logic) · [Tag weights](#tag-weights) · [Tests](#tests)
 
 ## Navigation
 
@@ -40,11 +40,13 @@ Export JSON transfers rules and presentation metadata between browsers using the
 
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
-The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. Its **More criteria** row opens **Video file**, **AND / OR groups** and **Storage analysis**. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
+The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
 
-The saved filter and filter buttons of the Stash toolbar are in this panel too. **All Stash criteria** in **More criteria** opens the full Stash filter window. **Stash filters** in **Shortcuts** opens, saves, renames and deletes native saved filters. These contain Stash criteria only, not the Better Tag ones. The search field stays in the toolbar.
+The saved filter and filter buttons of the Stash toolbar are in this panel too. On the **Stash filters** row, **All criteria** opens the full Stash filter window and **Saved** opens, saves, renames and deletes native saved filters. These contain Stash criteria only, not the Better Tag ones. The search field stays in the toolbar.
 
-Switching tabs preserves active criteria, and a dot marks the tabs and sections in use. Active criteria appear as chips at the top. Select a chip to remove one or **Reset** to clear them all. Collapse with **Better Tag**.
+Version 0.11.0 removes the editors for video rules, AND / OR groups and storage analysis. Shortcuts and collections that already use them keep working, and their chips can still be removed. Use **All criteria** for codec, resolution, duration or play count.
+
+Switching tabs preserves active criteria, and a dot marks the tabs in use. Active criteria appear as chips at the top. Select a chip to remove one or **Reset** to clear them all. Collapse with **Better Tag**.
 
 ## Use
 
@@ -74,33 +76,11 @@ Open **Collections** in Scenes. Choose a built-in collection or set a search, fi
 - **Added in the last 7 days** includes today. **4K+ added this month** starts on the first day of the current month and requires a video file at least 3840 × 2160 in either orientation.
 - **Unplayed over 10 GB** and **Untagged over 2 GB** use strict lower bounds. Editing the minimum or unit restores inclusive size filtering. Untagged means no direct scene tags.
 - **Multiple audio tracks** uses the primary MKV summary supplied by BetterPlayer. **French subtitles** combines its embedded track index with Stash caption language codes. Missing or partial indexes only return known matches. Better Tag does not trigger a media scan.
-- **Potential savings at 5 Mb/s** uses the storage estimator below. It never writes media.
+- **Potential savings at 5 Mb/s** estimates the space saved per file at a 5 Mb/s target, audio included. It never writes media.
 
 Opening a collection replaces the current list criteria. **Exit collection** restores your previous filters. A named collection can be updated or renamed with **Update collection**. The × button deletes only that local definition after confirmation. Create a named copy to customize a built-in collection. Names, search terms and filters are stored locally on this browser profile.
 
 Results are recalculated on opening and periodically while the list is visible (default 5 minutes, adjustable to 1, 5, 15 or 30 minutes). The timer checks every 10 seconds and on return to the tab. Selecting cards pauses periodic refresh. **Refresh** forces an immediate check. Changes made to active filters affect the open view. Save them to keep changes on reopening. Closed collections recalculate the next time you open them. Results depend on the latest Stash and BetterPlayer indexes.
-
-## Nested groups
-
-To find unplayed HEVC or AV1 scenes of at least 5 GB, open **Scenes → Better Tag → Filters → AND / OR groups**.
-
-1. Keep **AND** at the root. Choose **+ Rule** and set **Size (GB) ≥ 5**.
-2. At the root, choose **+ Group**. Inside this **OR** group, add two **Video codec** rules for `HEVC` and `AV1`.
-3. Add a second group at the root, select **EXCEPT** and add **Playback → Played**. Partial playback counts too.
-4. Choose **Preview counts**. Each group counts its own matches after native filters and other criteria. Groups can overlap. The root shows the final total before pagination.
-5. Choose **Apply groups** and save a shortcut or collection. Refresh all devices before syncing new rules.
-
-**AND** requires all conditions, **OR** at least one, and **EXCEPT** none. To exclude only scenes meeting two conditions together, put an AND group inside EXCEPT. Use arrows or the drag handle to reorder siblings. Copy or pause any branch. Empty groups and paused items are ignored. The tree allows six group levels and 80 items including the root.
-
-Size sums distinct files. Unknown size fails size rules. Each video rule can match a different file in the scene. Use **Video file** to require the same file. Tags use exact IDs. Performer and studio names match in full, ignoring case. The builder detects some direct contradictions in AND groups, including reversed size bounds. Preview can take time on large libraries and can be cancelled.
-
-## Advanced video filters
-
-In **Filters → More criteria**, open **Video file**. Add up to twenty conditions for orientation, width, height, aspect ratio, frame rate, video/audio codec, file extension, duration in minutes or bitrate in Mb/s. Choose **Apply rules**. Numeric bounds include their endpoints. Ratios accept 16:9 or 1.78 with 1% tolerance. Codec aliases such as H.265 and HEVC are equivalent. The 60 fps shortcut includes 59.94 fps. For HDR use a verified tag. Stash 0.32.1 has no dedicated HDR field.
-
-One file must meet every AND rule and at least one OR rule when any are present. Any file matching EXCEPT removes the whole scene. Missing metadata cannot satisfy a positive condition or trigger an exclusion. For example, select AND landscape, OR H.264, OR HEVC, EXCEPT extension AVI. Results combine with native filters and tag logic before pagination. Size still covers the whole scene.
-
-Save the result as a shortcut or smart collection. Existing 0.6 collections keep their original behavior. Refresh all paired browsers before sharing new rules so older clients do not ignore them.
 
 ## Tag logic
 
@@ -114,16 +94,6 @@ In Scenes, open **Rank by tags** and select up to ten tags by name or alias. Use
 - **Require all tags** requires every positive-role tag, even with zero weight. **Include subtags** follows all descendant levels. A selected tag earns its weight once per scene, even when multiple descendants match. If you select a parent and its child separately, the same child can satisfy both.
 - Relevance sorts by descending score, then file size in your chosen direction, then ascending scene ID. Unknown sizes come last within each tie. The native sort menu shows file size while this ranking is active. **Keep Stash sort** retains the threshold and score badges without score ordering. Use the size arrows for size ordering or **Clear weights** to remove the score filter entirely.
 - Scores use scene tags only. Native filters, size limits and Storage criteria still apply across the full list before pagination. Named shortcuts include tag IDs, names and ranking settings in browser storage. After editing tags, refresh the list. Remove or replace a deleted tag in a saved shortcut.
-
-## Storage
-
-Open **Filters → More criteria → Storage analysis** in Scenes to analyze the full filtered list. Remove the Storage chip to return to the lightweight query. The analysis uses Stash metadata and never scans, converts, moves or deletes files. Large lists may take a few seconds. Click Calculate after changing the thresholds. Save a named shortcut to reuse those settings.
-
-- Filter by decimal MB per minute and total file bitrate in Mb/s. For a multi-file scene, sizes and durations are summed. File bitrates are weighted by duration. A missing measurement excludes a scene only when that measurement is required.
-- Never played requires a zero play count and no positive resume time or play duration in Stash. External players may not report activity. The large unplayed shortcut sets the minimum to 5 GB. You can change it.
-- The total counts each known file ID once. The mean uses complete scene sizes. The never-played total counts distinct files linked to unplayed scenes. A file can be associated with more than one scene or performer. Group totals overlap. Select a studio or performer to narrow the results, then remove the group with ×.
-- Enter a total target bitrate including audio (default 5 Mb/s). Estimated saving per file is the positive difference between its size and its duration in seconds multiplied by the target in bits/s divided by eight. Only known sizes and positive durations qualify. Positive savings only retains scenes with at least one qualifying file that would shrink. The result is a scenario, not a measured encoding outcome or a quality recommendation.
-- The grid details show per-scene measurements. Results use indexed file lengths. Actual filesystem allocation, hard links and encoder overhead can differ. Saved shortcuts are local to this browser and may include a selected group name.
 
 ## Tests
 

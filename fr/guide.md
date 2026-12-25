@@ -2,7 +2,7 @@
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
-[Navigation](#navigation) · [Gestion des étiquettes](#gestion-des-étiquettes) · [Bibliothèque de collections](#bibliothèque-de-collections) · [Synchronisation et onglets](#synchronisation-et-onglets) · [Utilisation](#utilisation) · [Limites](#limites) · [Collections intelligentes](#collections-intelligentes) · [Filtres vidéo avancés](#filtres-vidéo-avancés) · [Logique des tags](#logique-des-tags) · [Tags pondérés](#tags-pondérés) · [Stockage](#stockage) · [Tests](#tests)
+[Navigation](#navigation) · [Gestion des étiquettes](#gestion-des-étiquettes) · [Bibliothèque de collections](#bibliothèque-de-collections) · [Synchronisation et onglets](#synchronisation-et-onglets) · [Utilisation](#utilisation) · [Limites](#limites) · [Collections intelligentes](#collections-intelligentes) · [Logique des tags](#logique-des-tags) · [Tags pondérés](#tags-pondérés) · [Tests](#tests)
 
 ## Navigation
 
@@ -40,11 +40,13 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
-Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. Sa ligne **Plus de critères** ouvre **Fichier vidéo**, **Groupes ET / OU** et **Analyse du stockage**. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
+Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
 
-Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. **Tous les critères Stash**, dans **Plus de critères**, ouvre la fenêtre de filtres complète de Stash. **Filtres Stash**, dans **Raccourcis**, ouvre, enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
+Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. Sur la ligne **Filtres Stash**, **Tous les critères** ouvre la fenêtre de filtres complète de Stash et **Enregistrés** ouvre, enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
 
-Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets et sections utilisés. Les critères actifs s’affichent en pastilles en haut. Clique sur une pastille pour en retirer un ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
+La version 0.11.0 retire les éditeurs de règles vidéo, de groupes ET / OU et d’analyse du stockage. Les raccourcis et collections qui les utilisent déjà fonctionnent toujours, et leurs pastilles peuvent être retirées. Passe par **Tous les critères** pour le codec, la résolution, la durée ou le nombre de lectures.
+
+Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs s’affichent en pastilles en haut. Clique sur une pastille pour en retirer un ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
 
 ## Utilisation
 
@@ -75,33 +77,11 @@ Ouvrir **Collections** dans Scènes. Choisir un modèle ou régler la recherche,
 - **Ajouts des 7 derniers jours** inclut aujourd’hui. **4K et plus ce mois-ci** commence au premier jour du mois en cours. Un fichier vidéo au moins doit atteindre 3840 × 2160 dans un sens ou dans l’autre.
 - **Jamais regardées > 10 Go** et **Sans tags > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
 - **Plusieurs pistes audio** utilise le résumé du MKV principal fourni par BetterPlayer. **Sous-titres français** associe les pistes intégrées de cet index aux codes de langue des sous-titres référencés par Stash. Si l’index est absent ou incomplet, seules les correspondances connues s’affichent. Better Tag ne déclenche aucun scan.
-- **Gain potentiel à 5 Mb/s** utilise le simulateur de stockage décrit plus bas. Les médias restent intacts.
+- **Gain potentiel à 5 Mb/s** estime l’espace gagné par fichier à un débit cible de 5 Mb/s, audio compris. Les médias restent intacts.
 
 L’ouverture d’une collection remplace les critères de la liste. **Quitter la collection** rétablit les filtres précédents. **Mettre à jour la collection** enregistre les changements et permet de renommer une collection personnelle. Le bouton × supprime uniquement sa définition locale après confirmation. Pour personnaliser un modèle, créer une copie nommée. Les noms, termes de recherche et règles restent dans le profil de ce navigateur.
 
 Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par défaut pendant que la liste est visible. Choisir 1, 5, 15 ou 30 minutes dans Actualisation. Le délai est vérifié toutes les 10 secondes et au retour sur l’onglet. Une sélection de fiches suspend l’actualisation périodique. **Actualiser** force une vérification immédiate. Les changements apportés à la vue active doivent être enregistrés pour être conservés à la prochaine ouverture. Les collections fermées sont recalculées à leur réouverture, selon les derniers index Stash et BetterPlayer.
-
-## Groupes imbriqués
-
-Pour trouver les scènes de 5 Go ou plus en HEVC ou AV1 que tu n’as pas encore lues, ouvre **Scènes → Better Tag → Filtres → Groupes ET / OU**.
-
-1. Garde **ET** à la racine. Clique sur **+ Règle**, puis choisis **Taille (Go) ≥ 5**.
-2. À la racine, clique sur **+ Groupe**. Dans ce groupe **OU**, ajoute deux règles **Codec vidéo** avec les valeurs `HEVC` et `AV1`.
-3. Ajoute un second groupe à la racine, choisis **SAUF**, puis ajoute **Lecture → Lue**. Une lecture partielle compte aussi.
-4. Clique sur **Prévisualiser**. Chaque groupe compte ses propres résultats parmi les scènes qui passent les filtres natifs et les autres critères. Les groupes peuvent se chevaucher. Le total à la racine donne le résultat final avant pagination.
-5. Clique sur **Appliquer les groupes**, puis enregistre un raccourci ou une collection. Actualise tous les appareils avant de synchroniser les nouvelles règles.
-
-**ET** exige toutes les conditions, **OU** au moins une et **SAUF** aucune. Pour exclure uniquement les scènes qui remplissent deux conditions ensemble, place un groupe ET dans SAUF. Les flèches et la poignée déplacent les éléments dans leur groupe. Tu peux aussi copier ou suspendre une branche. Les groupes vides et les éléments suspendus sont ignorés. Limite de six niveaux et de 80 éléments, racine comprise.
-
-La taille additionne les fichiers distincts. Une taille inconnue ne satisfait aucune règle de taille. Chaque règle vidéo peut correspondre à un fichier différent de la scène. Utilise **Fichier vidéo** pour exiger un même fichier. Les étiquettes utilisent leur identifiant exact, les artistes et studios leur nom complet sans tenir compte de la casse. Le constructeur repère certaines contradictions directes dans un ET, dont des bornes de taille inversées. L’aperçu peut prendre du temps sur une grande bibliothèque et peut être annulé.
-
-## Filtres vidéo avancés
-
-Dans **Filtres → Plus de critères**, ouvre **Fichier vidéo**. Ajoute jusqu’à vingt conditions sur l’orientation, la largeur, la hauteur, le ratio, la fréquence d’images, le codec vidéo ou audio, l’extension, la durée en minutes ou le débit en Mb/s. Clique sur **Appliquer les règles**. Les bornes sont inclusives. Le ratio accepte 16:9 ou 1,78 avec une tolérance de 1 %. Les alias H.265 et HEVC sont équivalents. Le raccourci 60 fps inclut 59,94 images/s. Pour le HDR, utilise un tag vérifié. Stash 0.32.1 ne propose aucun champ HDR dédié.
-
-Un même fichier doit satisfaire tous les ET et au moins un OU si le groupe est rempli. Un SAUF sur un seul fichier écarte toute la scène. Une donnée inconnue ne valide aucune condition positive et ne déclenche aucune exclusion. Exemple avec ET paysage, OU H.264, OU HEVC, SAUF extension AVI. Les filtres natifs et les règles de tags se cumulent avant la pagination. La taille reste celle de toute la scène.
-
-Enregistre un raccourci ou une collection intelligente pour retrouver tes règles. Les collections 0.6 conservent leur fonctionnement. Actualise tous tes navigateurs associés avant de partager de nouvelles règles pour éviter qu’un ancien client les ignore.
 
 ## Logique des tags
 
@@ -115,16 +95,6 @@ Dans Scènes, ouvrir **Classer par tags** et choisir jusqu’à dix tags par nom
 - **Exiger tous les tags** impose chaque tag de rôle positif, même de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
 - Le tri par pertinence classe par score décroissant, puis par taille dans le sens choisi et enfin par identifiant croissant. Les tailles inconnues arrivent en dernier à score égal. Le menu natif indique la taille pendant ce classement. **Garder le tri Stash** conserve le seuil et les scores sans trier par score. Les flèches Taille permettent de classer par taille seule. **Retirer la pondération** supprime aussi le seuil.
 - Seuls les tags de la scène sont évalués. Les filtres natifs, les bornes de taille et Stockage se combinent avant pagination. Les raccourcis nommés conservent les noms, identifiants et réglages dans le navigateur. Après une modification des tags, actualiser la liste. Retirer ou remplacer les tags supprimés dans les raccourcis concernés.
-
-## Stockage
-
-Ouvrir **Filtres → Plus de critères → Analyse du stockage** dans Scènes pour analyser tous les résultats filtrés. Retirer la pastille Stockage rétablit la requête légère. Le plugin lit les métadonnées Stash. Il ne lance aucun scan et ne convertit, ne déplace ni ne supprime de fichier. Le chargement peut prendre quelques secondes. Cliquer sur Calculer après avoir modifié les seuils. Un raccourci nommé permet de retrouver ces réglages.
-
-- Les filtres portent sur le poids en Mo par minute et le débit total du fichier en Mb/s. Pour une scène multifichier, les tailles et les durées sont additionnées. Le débit est pondéré par la durée. Une mesure manquante exclut une scène seulement si le filtre en a besoin.
-- Jamais regardées demande un compteur de lectures à zéro et aucune durée de lecture ou position de reprise positive dans Stash. Les lecteurs externes peuvent ne pas signaler les lectures. Le raccourci des vidéos lourdes fixe un minimum modifiable de 5 Go.
-- Le total compte une fois chaque identifiant de fichier de taille connue. La moyenne porte sur les scènes de taille entièrement connue. Le cumul des scènes jamais regardées déduplique leurs fichiers. Un même fichier peut appartenir à plusieurs groupes. Leurs totaux peuvent donc se recouper. Cliquer sur un studio ou un interprète limite la liste à ce groupe. Le bouton × retire cette restriction.
-- Indiquer un débit cible total, audio compris (5 Mb/s par défaut). Pour chaque fichier, la taille projetée vaut la durée en secondes multipliée par le débit cible en bits/s et divisée par huit. Seules les économies positives sont additionnées, avec une taille connue et une durée positive. Gain positif uniquement retient les scènes dont un fichier au moins pourrait réduire son poids. Le résultat reste une simulation, sans garantie sur la qualité ni le gain réel.
-- Les détails de la grille présentent les mesures par scène. Les tailles indexées peuvent différer de l’espace alloué sur disque, notamment en présence de liens physiques. Les raccourcis enregistrés dans ce navigateur peuvent contenir le nom du groupe choisi.
 
 ## Tests
 

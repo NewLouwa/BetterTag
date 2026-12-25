@@ -1,4 +1,4 @@
-# Guide de Better Tag 0.10.0
+# Guide de Better Tag 0.11.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -41,6 +41,8 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
 Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. Sa ligne **Plus de critères** ouvre **Fichier vidéo**, **Groupes ET / OU** et **Analyse du stockage**. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
+
+Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. **Tous les critères Stash**, dans **Plus de critères**, ouvre la fenêtre de filtres complète de Stash. **Filtres Stash**, dans **Raccourcis**, ouvre, enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
 
 Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets et sections utilisés. Les critères actifs s’affichent en pastilles en haut. Clique sur une pastille pour en retirer un ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
 
@@ -134,4 +136,4 @@ Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a é
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
 
-Le panneau de la 0.10.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.
+Le panneau de la 0.11.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

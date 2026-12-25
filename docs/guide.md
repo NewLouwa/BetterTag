@@ -1,4 +1,4 @@
-# Better Tag 0.10.0 user guide
+# Better Tag 0.11.0 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -41,6 +41,8 @@ Export JSON transfers rules and presentation metadata between browsers using the
 Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshots, language and active tabs remain local. The browser encrypts the library (up to 512,000 bytes) using AES-GCM before saving it in Better Tag's Stash plugin configuration. The random code is stored in this browser profile. Anyone with the code and access to the instance can pair. Use trusted browsers and plugins. Disconnect keeps the local library and leaves the encrypted server copy available for other devices. No account is created. Without HTTPS or localhost, use JSON transfer.
 
 The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. Its **More criteria** row opens **Video file**, **AND / OR groups** and **Storage analysis**. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
+
+The saved filter and filter buttons of the Stash toolbar are in this panel too. **All Stash criteria** in **More criteria** opens the full Stash filter window. **Stash filters** in **Shortcuts** opens, saves, renames and deletes native saved filters. These contain Stash criteria only, not the Better Tag ones. The search field stays in the toolbar.
 
 Switching tabs preserves active criteria, and a dot marks the tabs and sections in use. Active criteria appear as chips at the top. Select a chip to remove one or **Reset** to clear them all. Collapse with **Better Tag**.
 
@@ -133,4 +135,4 @@ Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in D
 
 The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.
 
-The 0.10.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.
+The 0.11.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.

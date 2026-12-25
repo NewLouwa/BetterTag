@@ -57,6 +57,8 @@
  .bt-section { grid-column:1/-1 }
 }
 .bt-size .bt-save input.form-control { width:11rem }
+.bt-stash-saved .dropdown-toggle { padding:.25rem .5rem; font-size:.875rem; line-height:1.5; border-radius:.2rem }
+.bt-stash-saved .dropdown-toggle::after { content:var(--bt-label); border:0; margin-left:.4rem; vertical-align:baseline }
 .bt-line .btn-group { max-width:100% }
 .bt-line .btn-group button:first-child { overflow:hidden; text-overflow:ellipsis }
 .bt-added { position:absolute; left:.5rem; top:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.75rem; pointer-events:none }

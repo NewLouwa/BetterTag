@@ -100,6 +100,28 @@ let browser,page;
  console.log(await page.evaluate(()=>[Object.keys(PluginApi.libraries.Apollo).filter(k=>['ApolloClient','Observable','gql','ApolloLink'].includes(k)),document.body.innerText.slice(0,230)]));
  const panel=page.locator('.bt-size');
  await panel.waitFor();
+ // Stash's saved filters and filter dialog live in the panel. The search field stays in the toolbar.
+ assert.equal(await page.locator('.filtered-list-toolbar :is(.saved-filter-dropdown,.filter-button)').count(),0);
+ assert.equal(await page.locator('.filtered-list-toolbar input').first().isVisible(),true);
+ await panel.locator('.bt-stash-filter').click();
+ await page.locator('.modal.show .edit-filter-dialog, .modal.show').first().waitFor();
+ await page.keyboard.press('Escape');await page.locator('.modal.show').waitFor({state:'detached'});
+ const menu0=page.locator('.saved-filter-list-menu');
+ await page.goto(url+'/scenes?perPage=24&q=Red');await panel.waitFor();
+ await panel.locator('.bt-stash-saved button').click();
+ await menu0.locator('input').fill('Native red');await menu0.locator('.input-group-append button').click();
+ await menu0.getByText('Native red',{exact:true}).waitFor();
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();
+ await panel.locator('.bt-stash-saved button').click();
+ await menu0.getByText('Native red',{exact:true}).click();
+ await page.waitForURL(/q=Red/);
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();
+ await page.locator('.scene-card').first().hover();
+ await page.locator('.scene-card input[type=checkbox]').first().evaluate(el=>el.click());
+ await page.locator('.selected-items-info').waitFor();
+ await panel.locator('.bt-stash-filter').waitFor();
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();await wait(800);
+ console.log('PASS native filters in the panel');
  // Video rules, groups and storage are sections inside the Filters tab.
  const filters=()=>panel.locator('.bt-open-filters').click();
  const section=async id=>{

@@ -1146,7 +1146,7 @@
     const children=replace(props.children);
     return [{...props,children:placed?children:h(R.Fragment,null,children,tile)}];
   });
-  function Panel({toolbar,active,status,apply,tracks}) {
+  function Panel({toolbar,savedFilters,active,status,apply,tracks}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
     const [error,warn]=R.useState('');
@@ -1465,13 +1465,17 @@
         row(t('More criteria','Plus de critères'),
           ...extras.map(([id,label,on])=>h('button',{key:id,type:'button','aria-expanded':section===id,
             className:'btn btn-sm btn-secondary bt-open-'+id,onClick:()=>toggleSection(id)},
-            (section===id?'▾ ':'▸ ')+label+(on?' •':'')))),
+            (section===id?'▾ ':'▸ ')+label+(on?' •':''))),
+          savedFilters!==undefined&&h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
+            title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
+            t('All Stash criteria…','Tous les critères Stash…')+(filter.count()?' ('+filter.count()+')':''))),
         section&&h('div',{className:'bt-section'},
           section==='logic'&&h(LogicEditor,{draft,set,submit,t,button,filter,tracks,warn}),
           section==='video'&&h(VideoEditor,{draft,set,submit,t,button}),
           section==='storage'&&(draft.storage?h(Storage,{draft,set,submit,status,active,fr,t,button}):
             button(t('Analyze storage','Analyser le stockage'),()=>submit({...draft,storage:defaults})))),
         row(t('Shortcuts','Raccourcis'),
+          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Stash filters','Filtres Stash'))}},savedFilters),
           ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
               'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×'))),
@@ -1481,7 +1485,7 @@
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
             button(t('☆ Save','☆ Enregistrer'),savePreset))));
     }
-    const filtering=active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
+    const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
       button((fold?'▸ ':'▾ ')+'Better Tag',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
@@ -1531,13 +1535,34 @@
         name:t('Choose a new shortcut name.','Choisir un nom de raccourci unique.')
       })[error]||t('Use a positive number or zero.','Saisir un nombre positif ou zéro.')));
   }
+  // Take Stash's saved filter menu and filter button out of its toolbar, so the panel can host them.
+  // Any other toolbar layout is left alone, native buttons included.
+  function takeFilterButtons(node,found) {
+    if(Array.isArray(node)) return node.map(n=>takeFilterButtons(n,found));
+    if(!R.isValidElement(node)||typeof node.props.children==='function') return node;
+    const items=R.Children.toArray(node.props.children);
+    const saved=items.length===2&&items.find(x=>x.props?.onSetFilter&&x.props.filter);
+    if(saved&&items.some(x=>x!==saved&&x.props?.onClick&&'count' in x.props)){found.saved=saved;return null;}
+    if(!items.length) return node;
+    const next=takeFilterButtons(node.props.children,found);
+    return found.saved?R.cloneElement(node,{},...[].concat(next)):node;
+  }
+  function Toolbar({native,...props}) {
+    const found={},tree=native.type(native.props);
+    const rest=takeFilterButtons(tree,found);
+    // Stash replaces these buttons while cards are selected. Its filter dialog stays available.
+    const selecting=native.props.listSelect.selectedIds?.size>0;
+    return h(R.Fragment,null,rest,h(Panel,{...props,toolbar:native.props,savedFilters:found.saved||(selecting?null:undefined)}));
+  }
   // Insert alongside Stash's toolbar while retaining native list components.
   function decorate(node,props) {
     if (Array.isArray(node)) return node.map(n=>decorate(n,props));
     if (!R.isValidElement(node)) return node;
     const p=node.props;
     if (p.listSelect && p.setFilter && p.filter && p.operationComponent)
-      return h(R.Fragment,{key:'bt-toolbar'},node,h(Panel,{...props,toolbar:p}));
+      return typeof node.type==='function'&&!node.type.prototype?.isReactComponent?
+        h(Toolbar,{key:'bt-toolbar',native:node,...props}):
+        h(R.Fragment,{key:'bt-toolbar'},node,h(Panel,{...props,toolbar:p}));
     if (!p.children || typeof p.children==='function') return node;
     return R.cloneElement(node,{},decorate(p.children,props));
   }

@@ -1,16 +1,18 @@
-# Better Tag pour Stash
+# Better Filter pour Stash
+
+Anciennement Better Tag. L’identifiant du plugin et ce dépôt s’appellent toujours `BetterTag`. Les mises à jour, les raccourcis et les collections sont donc conservés.
 
 [English](../README.md) · [Installation](#installation) · [Première collection](#première-collection) · [Guide complet](guide.md) · [Dépannage](#dépannage)
 
 Retrouve tes scènes par étiquette, taille de fichier et date d’ajout. Enregistre la recherche dans une collection qui s’actualise, puis repère les scènes à étiqueter depuis le tableau de bord.
 
-![Tableau de bord Better Tag avec six scènes sans étiquette et quatre paires de doublons possibles](../docs/images/overview-fr.png)
+![Tableau de bord Better Filter avec six scènes sans étiquette et quatre paires de doublons possibles](../docs/images/overview-fr.png)
 
 *Dans cet exemple, 42 scènes sur 48 sont étiquetées. Toutes les captures proviennent d’un Stash Docker isolé avec des données fictives et des miniatures masquées.*
 
 ## Installation
 
-**Testé avec Stash 0.32.1 et Better Tag 0.12.0.** Tu dois pouvoir accéder aux paramètres des plugins de Stash. Aucun service supplémentaire, outil de compilation ou clé API à configurer.
+**Testé avec Stash 0.32.1 et Better Filter 0.13.0.** Tu dois pouvoir accéder aux paramètres des plugins de Stash. Aucun service supplémentaire, outil de compilation ou clé API à configurer.
 
 1. Ouvre **Paramètres → Plugins → Plugins disponibles**. Si **NewLouwa** figure déjà dans la liste, passe à l’étape 3.
 2. Clique sur **Ajouter une source**, nomme-la **NewLouwa**, colle l’adresse ci-dessous et enregistre.
@@ -19,14 +21,14 @@ Retrouve tes scènes par étiquette, taille de fichier et date d’ajout. Enregi
    https://newlouwa.github.io/Stash-Plugins/index.yml
    ```
 
-3. Sélectionne **Better Tag** dans cette source, installe-le et actualise le navigateur. **Better Tag** prend la place d’**Étiquettes** dans le menu.
+3. Sélectionne **Better Filter** dans cette source, installe-le et actualise le navigateur. **Better Filter** prend la place d’**Étiquettes** dans le menu.
 
-**Mise à jour** · Dans **Plugins installés**, clique sur **Vérifier les mises à jour**, sélectionne **Better Tag** et applique la mise à jour. Actualise les onglets ouverts sur chaque appareil. La source s’ajoute une seule fois.
+**Mise à jour** · Dans **Plugins installés**, clique sur **Vérifier les mises à jour**, sélectionne **Better Filter** et applique la mise à jour. Actualise les onglets ouverts sur chaque appareil. La source s’ajoute une seule fois.
 
 <details>
 <summary>Installation manuelle de secours</summary>
 
-Si le catalogue est indisponible, télécharge [BetterTag-0.12.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.12.0/BetterTag-0.12.0.zip). Extrais les quatre fichiers directement dans un dossier `BetterTag` du répertoire des plugins de Stash. Recharge les plugins puis actualise le navigateur. Utilise une seule méthode d’installation pour éviter les doublons.
+Si le catalogue est indisponible, télécharge [BetterTag-0.13.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.13.0/BetterTag-0.13.0.zip). Extrais les quatre fichiers directement dans un dossier `BetterTag` du répertoire des plugins de Stash. Recharge les plugins puis actualise le navigateur. Utilise une seule méthode d’installation pour éviter les doublons.
 
 </details>
 
@@ -41,7 +43,7 @@ Retrouve les scènes portant le tag **Forest** ajoutées ces 30 derniers jours. 
 1. Dans **Scènes**, clique sur une étiquette sous une carte. Stash ouvre la liste des scènes correspondantes.
 2. Dans **Filtres**, clique sur **30 jours** à côté de **Ajout**. Stash utilise la date d’ajout à la bibliothèque. Si la liste est vide, essaie **90 derniers jours** dans le menu des dates.
 3. Ouvre **Collections**, saisis un nom comme *Balades récentes en forêt* et clique sur **Créer**.
-4. Retrouve la collection dans **Better Tag → Collections**. La période se recalcule à chaque ouverture. **Quitter la collection** rétablit les filtres précédents.
+4. Retrouve la collection dans **Better Filter → Collections**. La période se recalcule à chaque ouverture. **Quitter la collection** rétablit les filtres précédents.
 
 ![Cartes avec les tags Forest sous les miniatures masquées et le raccourci 30 jours au-dessus de la liste](../docs/images/scenes-fr.png)
 
@@ -49,7 +51,7 @@ Retrouve les scènes portant le tag **Forest** ajoutées ces 30 derniers jours. 
 
 ## Examiner les doublons
 
-Ouvre **Better Tag → Doublons → Comparer**. Vérifie la source, la cible et les scènes communes. Même un score élevé ne garantit pas que les deux étiquettes désignent la même chose.
+Ouvre **Better Filter → Doublons → Comparer**. Vérifie la source, la cible et les scènes communes. Même un score élevé ne garantit pas que les deux étiquettes désignent la même chose.
 
 ![Comparaison entre Time lapse avec six scènes et Time-lapse avec dix scènes](../docs/images/compare-fr.png)
 
@@ -61,7 +63,7 @@ Ouvre **Better Tag → Doublons → Comparer**. Vérifie la source, la cible et 
 
 | Problème | Vérification |
 | --- | --- |
-| Le menu Étiquettes a disparu | Ouvre **Better Tag → Gérer les étiquettes** ou appuie sur **G T**. |
+| Le menu Étiquettes a disparu | Ouvre **Better Filter → Gérer les étiquettes** ou appuie sur **G T**. |
 | La recherche semble incomplète | Retire les pastilles de filtres, vérifie la recherche native de Stash et clique sur **Actualiser**. Les tailles proviennent de l’index de Stash. |
 | Les résultats d’une collection semblent anciens | Rouvre-la. L’actualisation périodique se met en pause si l’onglet est masqué ou si des cartes sont sélectionnées. |
 | L’association des appareils est indisponible | Utilise HTTPS ou localhost. La synchronisation facultative concerne les collections. Le transfert JSON reste disponible. |
@@ -70,4 +72,4 @@ L’interface démarre en anglais. Clique sur **FR** dans Scènes pour passer ce
 
 ## Licence
 
-Le dépôt Better Tag ne déclare actuellement aucune licence.
+Le dépôt Better Filter ne déclare actuellement aucune licence.

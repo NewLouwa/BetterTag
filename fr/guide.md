@@ -1,4 +1,4 @@
-# Guide de Better Tag 0.12.0
+# Guide de Better Filter 0.13.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -6,11 +6,11 @@
 
 ## Navigation
 
-Better Tag remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Classer par tags** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
+Better Filter remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Classer par tags** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
 
 ## Gestion des étiquettes
 
-- Clique sur une étiquette sous le lecteur ou sur une carte de la page Scènes pour ouvrir les scènes portant directement ce tag. Les cinq premières étiquettes sont visibles. **+N** déplie les autres. Un clic simple ouvre une nouvelle vue et efface les anciens filtres Better Tag de cet onglet. Le panneau natif des détails reste disponible.
+- Clique sur une étiquette sous le lecteur ou sur une carte de la page Scènes pour ouvrir les scènes portant directement ce tag. Les cinq premières étiquettes sont visibles. **+N** déplie les autres. Un clic simple ouvre une nouvelle vue et efface les anciens filtres Better Filter de cet onglet. Le panneau natif des détails reste disponible.
 - La vue d’ensemble charge les étiquettes par lots. Les compteurs couvrent scènes, marqueurs, images, galeries, interprètes, studios et groupes. Consulte les favoris, les ajouts récents, les tags les plus utilisés et la couverture. Clique sur **Actualiser** après des modifications externes. Le nettoyage signale les métadonnées manquantes, les tags rares ou inutilisés, les conflits, les noms atypiques et les problèmes de hiérarchie. Aucune correction automatique.
 - Sélectionne des tags pour modifier les favoris, le nom, la description, les alias ou les parents. Utilise `{name}` pour reprendre le nom dans un renommage ou un alias groupé. Les exports CSV et JSON portent sur la sélection ou les résultats et peuvent contenir des données privées.
 - Les suggestions de doublons tiennent compte de la casse, de la ponctuation, de pluriels simples en anglais, des alias et de quelques variantes et traductions. Le score est indicatif. Compare les scènes communes, les alias et les relations avant de fusionner. Tu peux ignorer une suggestion pour la session ou la masquer dans ce navigateur. Tu peux aussi comparer deux tags ou fusionner la sélection vers une cible explicite. Stash transforme les noms sources en alias.
@@ -22,11 +22,11 @@ Better Tag remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tabl
 
 Chaque opération exige un aperçu et une confirmation. Stash ne garantit pas une transaction unique pour tout le lot. Évite les modifications simultanées. Un changement détecté arrête le traitement. **Historique** conserve les 20 dernières opérations dans le navigateur, y compris des métadonnées privées. La restauration vérifie les valeurs et dates de modification des étiquettes ou associations concernées. Après une erreur réseau, recharge Stash et vérifie son état avant de recommencer. La capacité du navigateur limite le stockage.
 
-**Fusions et suppressions sont définitives. Sauvegarde Stash avant de continuer.** Un téléchargement JSON est déclenché avant la première écriture. Il ne restitue pas les identifiants, les images ou toutes les relations. La cible conserve son image et ses champs personnalisés. Les sources liées à des parents ou enfants sont bloquées. Seuls les tags sans association ni hiérarchie peuvent être supprimés ici. Better Tag vérifie les collections et raccourcis locaux. Vérifie séparément les autres navigateurs, les recherches natives et les outils externes. Aucun traitement automatique ne modifie les étiquettes ou les médias.
+**Fusions et suppressions sont définitives. Sauvegarde Stash avant de continuer.** Un téléchargement JSON est déclenché avant la première écriture. Il ne restitue pas les identifiants, les images ou toutes les relations. La cible conserve son image et ses champs personnalisés. Les sources liées à des parents ou enfants sont bloquées. Seuls les tags sans association ni hiérarchie peuvent être supprimés ici. Better Filter vérifie les collections et raccourcis locaux. Vérifie séparément les autres navigateurs, les recherches natives et les outils externes. Aucun traitement automatique ne modifie les étiquettes ou les médias.
 
 ## Bibliothèque de collections
 
-Ouvre **Better Tag → Collections** dans les catégories ou **Gérer les collections** dans Scènes. Ajoute des favoris, filtre par dossier et change l’ordre par glisser-déposer ou avec les flèches. Tu peux modifier la description et choisir comme couverture l’identifiant d’une scène du résultat. Le bouton aléatoire ouvre une scène du dernier résultat. Les pastilles retirent les filtres individuellement.
+Ouvre **Better Filter → Collections** dans les catégories ou **Gérer les collections** dans Scènes. Ajoute des favoris, filtre par dossier et change l’ordre par glisser-déposer ou avec les flèches. Tu peux modifier la description et choisir comme couverture l’identifiant d’une scène du résultat. Le bouton aléatoire ouvre une scène du dernier résultat. Les pastilles retirent les filtres individuellement.
 
 La grille conserve dans ce navigateur la dernière vue ouverte, modifications temporaires comprises, les identifiants de toutes les pages, la somme des tailles connues des scènes et l’heure du calcul. Le premier résultat sert de référence. Marque les nouveautés comme vues pour actualiser cette référence sans modifier l’historique de lecture. Les collections fermées ne lancent aucune requête en arrière-plan. La capacité du navigateur limite le cache.
 
@@ -34,19 +34,19 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 ## Synchronisation et onglets
 
-1. Ouvre **Better Tag → Collections** dans Stash en HTTPS ou sur localhost. Clique sur **Activer la synchro**, puis **Afficher le code**. Garde ce code privé.
+1. Ouvre **Better Filter → Collections** dans Stash en HTTPS ou sur localhost. Clique sur **Activer la synchro**, puis **Afficher le code**. Garde ce code privé.
 2. Sur le second appareil connecté au même Stash, colle le code et clique sur **Associer**. Exporte d’abord les collections de ce navigateur si tu veux les conserver. L’association les remplace après confirmation.
-3. Ouvre Scènes ou Collections. Quand la page est visible, Better Tag synchronise les modifications après édition, au retour sur la page et toutes les minutes. **Synchroniser** lance une vérification immédiate. Si les deux copies ont changé, choisis laquelle conserver. Évite les modifications simultanées, car Stash ne garantit pas une écriture atomique des réglages.
+3. Ouvre Scènes ou Collections. Quand la page est visible, Better Filter synchronise les modifications après édition, au retour sur la page et toutes les minutes. **Synchroniser** lance une vérification immédiate. Si les deux copies ont changé, choisis laquelle conserver. Évite les modifications simultanées, car Stash ne garantit pas une écriture atomique des réglages.
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale et laisse la copie chiffrée disponible pour les autres appareils. Sans HTTPS ou localhost, utilise le transfert JSON.
 
 Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
 
-Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres Stash** liste tes filtres enregistrés sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Tous les critères** ouvre la fenêtre de filtres complète de Stash et **Enregistrés** enregistre, renomme et supprime les filtres natifs. Ils contiennent uniquement les critères Stash, pas ceux de Better Tag. Le champ de recherche reste dans la barre.
+Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres enregistrés** liste tes filtres natifs sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Gérer** permet de les enregistrer, de les renommer et de les supprimer. La ligne **Critères** ouvre l’éditeur de Stash pour les tags, les performers, le studio, la note, la durée, la résolution ou le chemin, et met en évidence ceux qui sont utilisés. **Tous les critères** ouvre la fenêtre de filtres complète de Stash. Ils contiennent uniquement les critères Stash, pas ceux de Better Filter. Le champ de recherche reste dans la barre.
 
 La version 0.11.0 retire les éditeurs de règles vidéo, de groupes ET / OU et d’analyse du stockage. Les raccourcis et collections qui les utilisent déjà fonctionnent toujours, et leurs pastilles peuvent être retirées. Passe par **Tous les critères** pour le codec, la résolution, la durée ou le nombre de lectures.
 
-Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs, y compris ceux de Stash, s’affichent en pastilles en haut. Clique sur × pour en retirer un, sur le nom d’un critère Stash pour le modifier, ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Tag** pour replier le panneau.
+Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs, y compris ceux de Stash, s’affichent en pastilles en haut. Clique sur × pour en retirer un, sur le nom d’un critère Stash pour le modifier, ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Filter** pour replier le panneau.
 
 ## Utilisation
 
@@ -57,7 +57,7 @@ Les critères restent actifs quand tu changes d’onglet, et un point signale le
 - Le menu Ajout permet de limiter la liste à aujourd’hui ou aux 7, 30 ou 90 derniers jours calendaires, aujourd’hui inclus. Il remplace le critère natif de création existant. Toute période le retire. Les périodes glissent au retour sur l’onglet ou dans les 30 secondes après minuit si la page reste visible. Choisir les dates fixe un intervalle inclusif. Le critère natif peut afficher le lendemain comme borne supérieure pour inclure toute la dernière journée.
 - Chaque miniature de la grille indique la date de création de la scène et la taille cumulée. Une requête récupère les dates de la page visible.
 - Utiliser les boutons rapides ou choisir une taille, une période et un tri. Saisir un nom unique et cliquer sur ☆ Enregistrer. Cliquer sur le raccourci pour le rappeler ou sur × pour le supprimer. Les autres critères natifs sont conservés. Réinitialiser efface tous les critères actifs en conservant la recherche et le tri.
-- Cliquer sur Better Tag pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
+- Cliquer sur Better Filter pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
 
 ## Âge du performer
 
@@ -77,7 +77,7 @@ Ouvrir **Collections** dans Scènes. Choisir un modèle ou régler la recherche,
 
 - **Ajouts des 7 derniers jours** inclut aujourd’hui. **4K et plus ce mois-ci** commence au premier jour du mois en cours. Un fichier vidéo au moins doit atteindre 3840 × 2160 dans un sens ou dans l’autre.
 - **Jamais regardées > 10 Go** et **Sans tags > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
-- **Plusieurs pistes audio** utilise le résumé du MKV principal fourni par BetterPlayer. **Sous-titres français** associe les pistes intégrées de cet index aux codes de langue des sous-titres référencés par Stash. Si l’index est absent ou incomplet, seules les correspondances connues s’affichent. Better Tag ne déclenche aucun scan.
+- **Plusieurs pistes audio** utilise le résumé du MKV principal fourni par BetterPlayer. **Sous-titres français** associe les pistes intégrées de cet index aux codes de langue des sous-titres référencés par Stash. Si l’index est absent ou incomplet, seules les correspondances connues s’affichent. Better Filter ne déclenche aucun scan.
 - **Gain potentiel à 5 Mb/s** estime l’espace gagné par fichier à un débit cible de 5 Mb/s, audio compris. Les médias restent intacts.
 
 L’ouverture d’une collection remplace les critères de la liste. **Quitter la collection** rétablit les filtres précédents. **Mettre à jour la collection** enregistre les changements et permet de renommer une collection personnelle. Le bouton × supprime uniquement sa définition locale après confirmation. Pour personnaliser un modèle, créer une copie nommée. Les noms, termes de recherche et règles restent dans le profil de ce navigateur.
@@ -107,4 +107,4 @@ Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a é
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
 
-Le panneau de la 0.12.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.
+Le panneau de la 0.13.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

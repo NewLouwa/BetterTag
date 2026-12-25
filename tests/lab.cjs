@@ -140,6 +140,11 @@ let browser,page;
  await panel.locator('.bt-inbox').click();await chip.waitFor();
  await panel.locator('.bt-reset').click();await chip.waitFor({state:'detached'});
  await mark(false);
+ for(const type of ['tags','performers','studios','rating100','duration','resolution','path']){
+   await panel.locator('.bt-criterion-'+type).click();
+   await page.locator('.modal.show [data-type='+type+'] .collapse.show').waitFor();
+   await page.keyboard.press('Escape');await page.locator('.modal.show').waitFor({state:'detached'});
+ }
  await page.goto(url+'/scenes?perPage=24');await panel.waitFor();await wait(800);
  console.log('PASS native filters in the panel');
  const filters=()=>panel.locator('.bt-open-filters').click();
@@ -235,7 +240,7 @@ let browser,page;
  await panel.locator('.bt-status').filter({hasText:/(^|\D)0 scènes/}).waitFor();
  await panel.getByText('Focus',{exact:true}).click();
  await check(red.filter(s=>Number(s.id)%2));
- await panel.getByText('▾ Better Tag').click();
+ await panel.getByText('▾ Better Filter').click();
  assert.equal(await panel.getByText('Appliquer',{exact:true}).isVisible(),false);
  const preview=(await gql('mutation($i:GenerateMetadataInput!){metadataGenerate(input:$i)}',
    {i:{sprites:true,sceneIDs:[(await ids())[0]]}})).metadataGenerate;
@@ -251,7 +256,7 @@ let browser,page;
  await page.locator('.vjs-play-control').first().waitFor({state:'attached',timeout:15000});
  await wait(2000);
  await page.goBack();await panel.waitFor();
- await panel.getByText('▸ Better Tag').click();
+ await panel.getByText('▸ Better Filter').click();
  await check(red.filter(s=>Number(s.id)%2));
  assert.equal(await panel.locator('select').last().inputValue(),'30');
  assert.equal(await panel.getByPlaceholder('Minimum').inputValue(),'0,035');

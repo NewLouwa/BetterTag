@@ -803,8 +803,8 @@
       className:'btn btn-sm '+(current?'btn-primary':'btn-secondary'),
       'aria-current':current?'page':undefined,...extra},label);
     return h('nav',{className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
-      style:{gap:'.5rem'},'aria-label':'Better Tag'},
-      tags&&h('strong',{className:'mr-2'},'Better Tag'),
+      style:{gap:'.5rem'},'aria-label':'Better Filter'},
+      tags&&h('strong',{className:'mr-2'},'Better Filter'),
       link(route,fr?'Gestion':'Management',!tags&&!collections),
         link(route+'?view=collections','Collections',collections),
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
@@ -904,7 +904,7 @@
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
     return h('main',{className:'container bt-library'},
-      h('h2',null,'Better Tag'),h(LibraryLinks,{collections:view==='collections'}),
+      h('h2',null,'Better Filter'),h(LibraryLinks,{collections:view==='collections'}),
       view!=='collections'&&h(Manager,{t,items,view,go}),
       h('div',{hidden:view!=='collections'},
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
@@ -929,7 +929,7 @@
     const icon=h('svg',{className:'svg-inline--fa nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0',width:'1em',height:'1em',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
       h('path',{d:'M2 3h10l10 10-9 9L2 11Z',strokeLinejoin:'round'}),h('circle',{cx:7,cy:8,r:1.5}));
     const tile=h(Bootstrap.Nav.Link,{key:route,as:'div',eventKey:route,className:'col-4 col-sm-3 col-md-2 col-lg-auto'},
-      h(ReactRouterDOM.NavLink,{to:route,exact:true,isActive:(match,loc)=>!!match||/^\/tags(?:\/|$)/.test(loc.pathname),activeClassName:'active',className:'btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center'},icon,h('span',null,'Better Tag')));
+      h(ReactRouterDOM.NavLink,{to:route,exact:true,isActive:(match,loc)=>!!match||/^\/tags(?:\/|$)/.test(loc.pathname),activeClassName:'active',className:'btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center'},icon,h('span',null,'Better Filter')));
     // Stash wraps the native link in Nav.Link. Other plugins may wrap the list in fragments.
     let placed=false;
     function replace(node) {
@@ -947,7 +947,7 @@
     const children=replace(props.children);
     return [{...props,children:placed?children:h(R.Fragment,null,children,tile)}];
   });
-  // Stash's saved filters as one-tap buttons. The native Saved menu still renames and deletes them.
+  // Stash's saved filters as one-tap buttons. The native menu next to them still renames and deletes them.
   function SavedList({filter,onPick}) {
     const {data}=api.GQL.useFindSavedFiltersQuery({variables:{mode:'SCENES'}});
     const items=(data?.findSavedFilters||[]).flatMap(item=>{
@@ -1189,8 +1189,8 @@
             }}),
           button(t('Create','Créer'),()=>saveCollection(),false,'bt-create'),
           isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),false,'bt-update')),
-        h('small',null,t('Includes Stash search, native criteria, Better Tag filters and the checked options. Changes require saving.',
-          'La collection reprend la recherche, les critères Stash, les filtres Better Tag et les options cochées. Enregistrer pour conserver les modifications.')),
+        h('small',null,t('Includes Stash search, native criteria, Better Filter filters and the checked options. Changes require saving.',
+          'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistrer pour conserver les modifications.')),
         smart&&h('div',{className:'bt-row'},
           button(t('Exit collection','Quitter la collection'),leave,false,'bt-leave'),
           h('small',null,selected?t('Refresh paused during selection','Actualisation suspendue pendant la sélection'):
@@ -1262,12 +1262,17 @@
       return h('div',{className:'bt-filters'},
         row(t('Quick filter','Filtre rapide'),
           button(t('New, not organized','Nouveautés non organisées'),toggleInbox,inbox,'bt-inbox')),
-        savedFilters!==undefined&&row(t('Stash filters','Filtres Stash'),
+        savedFilters!==undefined&&row(t('Saved filters','Filtres enregistrés'),
+          h(SavedList,{filter,onPick:next=>{listSelect.onSelectNone();setFilter(next);}}),
+          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Manage','Gérer'))}},savedFilters)),
+        savedFilters!==undefined&&row(t('Criteria','Critères'),
+          // Each button opens Stash's own editor on that criterion.
+          ...[['tags','Tags','Tags'],['performers','Performers','Performers'],['studios','Studio','Studio'],['rating100','Rating','Note'],
+            ['duration','Duration','Durée'],['resolution','Resolution','Résolution'],['path','Path','Chemin']].map(([type,en,frText])=>
+            button(t(en,frText),()=>toolbar.showEditFilter(type),filter.criteriaFor(type).length>0,'bt-criterion-'+type)),
           h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
             title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
-            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':'')),
-          savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Saved','Enregistrés'))}},savedFilters),
-          h(SavedList,{filter,onPick:next=>{listSelect.onSelectNone();setFilter(next);}})),
+            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':''))),
         row(t('Size','Taille'),
           ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
             button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}),
@@ -1315,7 +1320,7 @@
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
-      button((fold?'▸ ':'▾ ')+'Better Tag',toggle,false,'bt-toggle'),
+      button((fold?'▸ ':'▾ ')+'Better Filter',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
@@ -1336,7 +1341,7 @@
       h('div',{className:'bt-head-end'},
         chips.length>0&&button(t('Reset','Réinitialiser'),reset,false,'bt-reset'),
         button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang')),
-      !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Tag'},
+      !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),

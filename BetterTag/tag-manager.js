@@ -1,4 +1,4 @@
-// Better Tag management. No network activity until a view is opened.
+// Better Filter management. No network activity until a view is opened.
 (function(){
   'use strict';
   const unique=xs=>Array.from(new Set(xs));

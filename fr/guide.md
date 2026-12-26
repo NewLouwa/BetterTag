@@ -1,4 +1,4 @@
-# Guide de Better Filter 0.13.0
+# Guide de Better Filter 0.13.1
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -42,9 +42,9 @@ Les règles et la présentation des collections sont synchronisées. Les raccour
 
 Le panneau de la page Scènes a trois onglets. **Filtres** regroupe la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
 
-Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres enregistrés** liste tes filtres natifs sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Gérer** permet de les enregistrer, de les renommer et de les supprimer. La ligne **Critères** ouvre l’éditeur de Stash pour les tags, les performers, le studio, la note, la durée, la résolution ou le chemin, et met en évidence ceux qui sont utilisés. **Tous les critères** ouvre la fenêtre de filtres complète de Stash. Ils contiennent uniquement les critères Stash, pas ceux de Better Filter. Le champ de recherche reste dans la barre.
+Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres enregistrés** liste tes filtres natifs sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Gérer** permet de les enregistrer, de les renommer et de les supprimer. La ligne **Critères** ouvre l’éditeur de Stash pour les tags, les performers, le studio, la note, la durée, la résolution ou le chemin, et met en évidence ceux qui sont utilisés. Le bouton en entonnoir, **Filtres Stash avancés**, ouvre la fenêtre de filtres complète de Stash. Ils contiennent uniquement les critères Stash, pas ceux de Better Filter. Le champ de recherche reste dans la barre.
 
-La version 0.11.0 retire les éditeurs de règles vidéo, de groupes ET / OU et d’analyse du stockage. Les raccourcis et collections qui les utilisent déjà fonctionnent toujours, et leurs pastilles peuvent être retirées. Passe par **Tous les critères** pour le codec, la résolution, la durée ou le nombre de lectures.
+La version 0.11.0 retire les éditeurs de règles vidéo, de groupes ET / OU et d’analyse du stockage. Les raccourcis et collections qui les utilisent déjà fonctionnent toujours, et leurs pastilles peuvent être retirées. Passe par **Filtres Stash avancés** pour le codec, la résolution, la durée ou le nombre de lectures.
 
 Les critères restent actifs quand tu changes d’onglet, et un point signale les onglets utilisés. Les critères actifs, y compris ceux de Stash, s’affichent en pastilles en haut. Clique sur × pour en retirer un, sur le nom d’un critère Stash pour le modifier, ou sur **Réinitialiser** pour tout effacer. Clique sur **Better Filter** pour replier le panneau.
 
@@ -107,4 +107,4 @@ Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a é
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
 
-Le panneau de la 0.13.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.
+Le panneau de la 0.13.1 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

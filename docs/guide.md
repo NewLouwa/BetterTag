@@ -1,4 +1,4 @@
-# Better Filter 0.13.0 user guide
+# Better Filter 0.13.1 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -42,9 +42,9 @@ Only collection rules and presentation are synced. Shortcuts, seen IDs, snapshot
 
 The Scenes panel has three tabs. **Filters** holds size, date added, performer age, sorting and shortcuts. **Rank by tags** sorts by tag weights. **Collections** saves and reopens searches.
 
-The saved filter and filter buttons of the Stash toolbar are in this panel too. The **Saved filters** row lists your native saved filters as buttons: select one to apply it. **Manage** saves, renames and deletes them. The **Criteria** row opens Stash's editor for tags, performers, studio, rating, duration, resolution or path, and highlights those in use. **All criteria** opens the full Stash filter window. These contain Stash criteria only, not the Better Filter ones. The search field stays in the toolbar.
+The saved filter and filter buttons of the Stash toolbar are in this panel too. The **Saved filters** row lists your native saved filters as buttons: select one to apply it. **Manage** saves, renames and deletes them. The **Criteria** row opens Stash's editor for tags, performers, studio, rating, duration, resolution or path, and highlights those in use. The funnel button, **Advanced Stash filters**, opens the full Stash filter window. These contain Stash criteria only, not the Better Filter ones. The search field stays in the toolbar.
 
-Version 0.11.0 removes the editors for video rules, AND / OR groups and storage analysis. Shortcuts and collections that already use them keep working, and their chips can still be removed. Use **All criteria** for codec, resolution, duration or play count.
+Version 0.11.0 removes the editors for video rules, AND / OR groups and storage analysis. Shortcuts and collections that already use them keep working, and their chips can still be removed. Use **Advanced Stash filters** for codec, resolution, duration or play count.
 
 Switching tabs preserves active criteria, and a dot marks the tabs in use. Active criteria, Stash's own included, appear as chips at the top. Select × to remove one, select the name of a Stash criterion to edit it, or use **Reset** to clear them all. Collapse with **Better Filter**.
 
@@ -106,4 +106,4 @@ Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in D
 
 The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.
 
-The 0.13.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.
+The 0.13.1 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.

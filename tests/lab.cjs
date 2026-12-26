@@ -103,6 +103,7 @@ let browser,page;
  // Stash's saved filters and filter dialog live in the panel. The search field stays in the toolbar.
  assert.equal(await page.locator('.filtered-list-toolbar :is(.saved-filter-dropdown,.filter-button)').count(),0);
  assert.equal(await page.locator('.filtered-list-toolbar input').first().isVisible(),true);
+ await panel.locator('.bt-stash-filter svg[data-icon=filter]').waitFor();
  await panel.locator('.bt-stash-filter').click();
  await page.locator('.modal.show .edit-filter-dialog, .modal.show').first().waitFor();
  await page.keyboard.press('Escape');await page.locator('.modal.show').waitFor({state:'detached'});

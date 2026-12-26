@@ -1,6 +1,6 @@
 name: Better Filter
 description: Filter scenes from one panel, manage tags, review duplicates, edit scene tags and filter smart collections. English / Français.
-version: 0.13.0
+version: 0.13.1
 ui:
   javascript:
     - tag-manager.js

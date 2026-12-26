@@ -1266,13 +1266,15 @@
           h(SavedList,{filter,onPick:next=>{listSelect.onSelectNone();setFilter(next);}}),
           savedFilters&&h('span',{className:'bt-stash-saved',style:{'--bt-label':JSON.stringify(t('Manage','Gérer'))}},savedFilters)),
         savedFilters!==undefined&&row(t('Criteria','Critères'),
+          // Same funnel as the Stash toolbar button this replaces, so it stays recognizable.
+          h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
+            title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
+            h(api.components.Icon,{icon:api.libraries.FontAwesomeSolid.faFilter}),
+            h('span',null,t('Advanced Stash filters','Filtres Stash avancés')+(filter.count()?' ('+filter.count()+')':''))),
           // Each button opens Stash's own editor on that criterion.
           ...[['tags','Tags','Tags'],['performers','Performers','Performers'],['studios','Studio','Studio'],['rating100','Rating','Note'],
             ['duration','Duration','Durée'],['resolution','Resolution','Résolution'],['path','Path','Chemin']].map(([type,en,frText])=>
-            button(t(en,frText),()=>toolbar.showEditFilter(type),filter.criteriaFor(type).length>0,'bt-criterion-'+type)),
-          h('button',{type:'button',className:'btn btn-sm btn-secondary bt-stash-filter',
-            title:t('Open the full Stash filter window','Ouvrir la fenêtre de filtres complète de Stash'),onClick:()=>toolbar.showEditFilter()},
-            t('All criteria…','Tous les critères…')+(filter.count()?' ('+filter.count()+')':''))),
+            button(t(en,frText),()=>toolbar.showEditFilter(type),filter.criteriaFor(type).length>0,'bt-criterion-'+type))),
         row(t('Size','Taille'),
           ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
             button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}),

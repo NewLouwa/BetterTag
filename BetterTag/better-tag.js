@@ -1466,7 +1466,7 @@
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',ref:form,onClickCapture:e=>{
       const button=e.target.closest('button');
-      pressed.current=button&&{button,row:button.closest('.bt-line-body,.bt-tags,.bt-collections')};
+      pressed.current=button&&form.current.contains(button)&&{button,row:button.closest('.bt-line-body,.bt-tags,.bt-collections')};
       tell(false);
     },onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button([h('span',{key:0,'aria-hidden':true},fold?'▸ ':'▾ '),'Better Filter'],toggle,undefined,'bt-toggle',{'aria-expanded':!fold}),

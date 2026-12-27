@@ -1439,12 +1439,16 @@
         row(t('Shortcuts','Raccourcis'),
           ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
-              'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(saved=>saved.filter(x=>x.name!==p.name))},'×'))),
+              'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>{
+                if(window.confirm(t('Delete this shortcut? ','Supprimer ce raccourci ? ')+p.name)) keep(saved=>saved.filter(x=>x.name!==p.name));
+              }},'×'))),
           h('div',{className:'bt-save'},
             h('input',{className:'text-input form-control form-control-sm',value:name,maxLength:40,
               placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),...invalid('name'),
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
-            button(t('☆ Save','☆ Enregistrer'),savePreset))));
+            button(t('☆ Save','☆ Enregistrer'),savePreset)),
+          (filter.searchTerm||filter.criteria.some(c=>c!==current))&&h('small',null,t('Shortcuts leave out the search and Stash criteria. Use a collection to keep them.',
+            'Les raccourcis ne gardent ni la recherche ni les critères Stash. Utilise une collection pour les garder.'))));
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},

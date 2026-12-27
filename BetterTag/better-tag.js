@@ -1138,7 +1138,7 @@
     function reset() {
       const next=updateDate(filter,null);
       next.criteria=[];
-      switchTab('filters');open(false);
+      switchTab('filters');open(false);choose({});
       setFilter(next);
       submit(empty,false,true);
     }
@@ -1192,6 +1192,7 @@
     });
     function switchTab(id){write(localStorage,'tab',id);selectTab(id);warn('');}
     const [title,setTitle]=R.useState('');
+    const [updated,tell]=R.useState(false);
     const [flags,choose]=R.useState(()=>active?.draft.smart||{});
     const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
     const smart=active?.draft.smart;
@@ -1253,7 +1254,7 @@
     function leave() {
       const prior=read(sessionStorage,'prior',null);
       if(prior) loadCollection(prior,true);
-      else part({smart:null});
+      else {choose({});part({smart:null});}
     }
     function persist(next) {
       const failed=saveLibrary(next,library);
@@ -1275,7 +1276,7 @@
         if(!persist(replace?library.map(x=>x.id===id?item:x):[...library,item])) return;
         // With new rules, scenes already in the library are not new. The next result sets the baseline again.
         if(replace&&rules(item)!==rules(currentItem)) localStorage.removeItem('betterTag.seen.'+id);
-        loadCollection(item);
+        loadCollection(item);tell(replace);
       } catch(e) {warn(e.message);}
     }
     function removeCollection(item) {
@@ -1305,6 +1306,7 @@
             onClick:()=>removeCollection(p)},'×')))),
         h('div',{className:'bt-row'},
           h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
+          h('span',null,t('Also require:','Exiger aussi :')),
           condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
           condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
           h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),'aria-label':t('Collection name','Nom de la collection'),...invalid('collectionName'),
@@ -1312,7 +1314,8 @@
               if(e.key==='Enter'){e.preventDefault();saveCollection();}
             }}),
           button(t('Create','Créer'),()=>saveCollection(),undefined,'bt-create'),
-          isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),undefined,'bt-update')),
+          isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),undefined,'bt-update'),
+          updated&&h('small',{role:'status'},t('Collection updated','Collection mise à jour'))),
         h('small',null,t('Includes Stash search, native criteria, Better Filter filters and the checked options. Changes require saving.',
           'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistrer pour conserver les modifications.')),
         smart&&h('div',{className:'bt-row'},
@@ -1451,7 +1454,7 @@
             'Les raccourcis ne gardent ni la recherche ni les critères Stash. Utilise une collection pour les garder.'))));
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
-    return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
+    return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onClickCapture:()=>tell(false),onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button([h('span',{key:0,'aria-hidden':true},fold?'▸ ':'▾ '),'Better Filter'],toggle,undefined,'bt-toggle',{'aria-expanded':!fold}),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),

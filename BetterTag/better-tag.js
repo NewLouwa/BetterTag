@@ -843,13 +843,15 @@
     },[]);
     const msg={
       busy:t('Syncing…','Synchronisation…'),ok:t('Up to date','À jour'),received:t('Received','Reçu'),
-      changed:t('Local changes pending','Modifications en attente'),conflict:t('Conflict. Choose a version in Collections.','Conflit. Choisis une version dans Collections.'),
+      changed:t('Local changes pending','Modifications en attente'),conflict:compact?t('Conflict. Choose a version in Manage collections.','Conflit. Choisis une version dans Gérer les collections.'):
+        t('Conflict. Choose a version.','Conflit. Choisis une version.'),
       code:t('Unknown pairing code','Code inconnu'),
       gone:t('Server copy missing. Disconnect, then enable sync again.','Copie du serveur absente. Déconnecte, puis réactive la synchro.'),large:t('Library exceeds 512 KB','Bibliothèque supérieure à 512 ko'),
       failed:t('Sync failed. Local data retained.','Échec de la synchro. Données locales conservées.')
     }[status];
     const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls,disabled:status==='busy',onClick:action},label);
-    if(compact)return paired?h('small',{className:'bt-sync-note'},t('Sync · ','Synchro · '),available?msg:'HTTPS'):null;
+    if(compact)return paired?h('small',{className:'bt-sync-note'},t('Sync · ','Synchro · '),!available?'HTTPS':
+      status==='conflict'?h('a',{href:base+route+'?view=collections'},msg):msg):null;
     return h('section',{className:'bt-sync'},
       h('strong',null,t('Device sync','Synchro entre appareils')),
       h('small',{'aria-live':'polite'},msg),
@@ -859,7 +861,8 @@
         button(visible?t('Hide code','Masquer le code'):t('Show code','Afficher le code'),()=>reveal(!visible),'reveal'),
         visible&&h('input',{readOnly:true,className:'text-input form-control bt-code',value:paired.code,onClick:e=>e.target.select(),'aria-label':t('Private pairing code','Code privé')}),
         status==='conflict'&&['pull','push'].map(mode=>h('span',{key:mode},button(mode==='pull'?t('Use server version','Garder le serveur'):t('Use this device','Garder cet appareil'),()=>{
-          if(confirm(t('Overwrite the other version?','Remplacer l’autre version ?')))run(mode);
+          if(confirm(mode==='pull'?t('Replace the collections on this device with the server version?','Remplacer les collections de cet appareil par la version du serveur ?'):
+            t('Replace the server version with the collections on this device?','Remplacer la version du serveur par les collections de cet appareil ?')))run(mode);
         },mode))),
         button(t('Disconnect','Déconnecter'),async()=>{
           if(!confirm(t('Keep a local copy and disconnect? Save the code first.','Garder une copie locale et déconnecter ? Conserve le code avant de continuer.')))return;

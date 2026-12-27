@@ -79,14 +79,14 @@
   function csvCell(value){
     return '"'+String(value??'').replace(/(^|[;\t\r\n])([\s"]*)(?=[=+@-])/g,"$1$2'").replaceAll('"','""')+'"';
   }
-  // Tells whether a name or alias belongs to a tag other than the given one.
+  // Finds a tag other than the given one that has this name or alias.
   function nameIndex(tags){
     const owners=new Map();
     for(const x of tags)for(const s of [x.name,...x.aliases]){
       const k=norm(s);
       if(owners.has(k))owners.get(k).add(x.id);else owners.set(k,new Set([x.id]));
     }
-    return (name,id)=>{const set=owners.get(norm(name));return !!set&&(set.size>1||!set.has(id));};
+    return (name,id)=>[...owners.get(norm(name))||[]].find(x=>x!==id);
   }
   // Edited values as readable text, also for history entries that only hold ids.
   function readable(values){
@@ -268,6 +268,7 @@
         stale:t('Changed since preview. Reload and review.','Données modifiées. Recharge et vérifie.'),
         unsafe:t('Blocked by links, hierarchy or local saved rules.','Opération bloquée par des liens, la hiérarchie ou des règles enregistrées.'),
         invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
+        taken:t('Name already used:','Nom déjà utilisé :'),
         missing:t('Choose a tag or enter a value first.','Choisis d’abord une étiquette ou une valeur.'),
         format:t('Include {name} so that each tag gets its own value.','Ajoute {name} pour que chaque étiquette ait sa propre valeur.'),
         edited:t('Changed again since, nothing to restore:','Modifiées depuis, rien à restaurer :'),
@@ -499,11 +500,19 @@
           }
           if(['parent','detach','rename','alias'].includes(mode)&&!param.trim())throw Error('missing');
           if(['rename','alias'].includes(mode)&&list.length>1&&!param.includes('{name}'))throw Error('format');
-          const changes=[],refused=[],names=new Set(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
+          const changes=[],refused=[],clashes=new Set(),names=new Map(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
           for(const id of list){
             const x=map.get(id);
             if(!x)throw Error('stale');
             const before=state(x),v=param.trim();
+            // Two selected tags that get the same name are both listed. A name taken as an alias comes with its tag.
+            const free=(name,own)=>{
+              if(!name)throw Error('invalid');
+              const k=norm(name),owner=taken(name,own);
+              if(names.has(k))clashes.add(names.get(k)).add(name);
+              else if(owner)clashes.add(norm(tagName(owner))===k?tagName(owner):name+' ('+tagName(owner)+')');
+              else names.set(k,name);
+            };
             let patch;
             if(mode==='delete'){
               if(!bare(x)||refs(id).length){refused.push(x.name);continue;}
@@ -518,17 +527,16 @@
               patch={parent_ids:mode==='parent'?sorted([...before.parent_ids,v]):before.parent_ids.filter(p=>p!==v)};
             }else if(mode==='rename'){
               const name=v.split('{name}').join(x.name).trim();
-              if(!name||names.has(norm(name))||taken(name,id))throw Error('invalid');
-              names.add(norm(name));patch={name};
+              free(name,id);patch={name};
             }else if(mode==='alias'){
               const alias=v.split('{name}').join(x.name).trim();
-              if(!alias||names.has(norm(alias))||taken(alias))throw Error('invalid');
-              names.add(norm(alias));patch={aliases:sorted([...before.aliases,alias])};
+              free(alias);patch={aliases:sorted([...before.aliases,alias])};
             }else if(mode==='description')patch={description:v};
             else throw Error('invalid');
             const old=pick(before,Object.keys(patch));
             changes.push({...change(x,old,patch),from:listed(old,tagName),to:listed(patch,tagName)});
           }
+          if(clashes.size)throw Object.assign(Error('taken'),{names:[...clashes]});
           if(refused.length&&!changes.length)throw unsafe(refused);
           propose(mode==='delete'?'delete':'tag',changes,list.length,refused.length?
             t('Skipped, still linked or used by a saved rule: ','Ignorées, encore liées ou utilisées par une règle enregistrée : ')+brief(refused):modes.find(m=>m[0]===mode)[1]);

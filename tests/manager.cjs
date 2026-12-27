@@ -74,6 +74,7 @@ test('names and aliases are taken unless they belong only to the tag itself',()=
  const taken=manager.nameIndex([named('Forest',1,['Sylvan']),named('Lake',2,['Pond']),named('POND',3)]);
  assert(!taken('forêst','1'));assert(!taken('sylvan','1'));assert(taken('Forest','2'));assert(taken('Sylvan','2'));
  assert(taken('pond','2'));assert(taken('Forest'));assert(!taken('Meadow','1'));assert(!taken('Meadow'));
+ assert.equal(taken('sylvan','2'),'1');assert.equal(taken('pond','2'),'3');
 });
 test('CSV cells never start a formula, also when a spreadsheet splits on semicolons',()=>{
  const cell=manager.csvCell;

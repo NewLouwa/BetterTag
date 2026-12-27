@@ -127,6 +127,13 @@ module.exports=async function testManager({page,gql,url,wait}){
  await manage(['Ranked','Nested'],'rename');await says('Choose a tag or enter a value first.');
  await page.locator('.btm-param').fill('Same');await click('.btm-preview');await says(/^Include {name}/);
  console.log('PASS used, linked and referenced tags are named and never deleted or merged');
+ await tag('Forêt');await tag('foret');
+ await manage(['Forêt','foret','Ranked'],'rename','Z {name}');await says(/^Name already used: Z (Forêt, Z foret|foret, Z Forêt)$/);
+ await page.locator('.btm-param').fill('{name}');await click('.btm-preview');await says(/^Name already used: (Forêt, foret|foret, Forêt)$/);
+ await manage(['Ranked'],'alias','outdoor');await says('Name already used: outdoor (Outdoors)');
+ await page.locator('.btm-param').fill('NESTED');await click('.btm-preview');await says('Name already used: Nested');
+ assert.equal(await page.locator('.btm-commit').count(),0);
+ console.log('PASS a refused name says which tag already uses it');
  const batch=[];for(let i=0;i<12;i++)batch.push(await tag('Batch '+String.fromCharCode(65+i)));
  let edits=0;
  const third=async r=>{if(r.request().postData()?.includes('BTEdit')&&++edits===3)await page.getByText('Stop after current item').click();await r.continue();};

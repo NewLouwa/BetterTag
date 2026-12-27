@@ -316,6 +316,8 @@ let browser,page;
  console.log('PASS native search + date + size, refresh, empty results');
  await panel.getByText('Aujourd’hui',{exact:true}).click();
  await wait(450);
+ const box=page.locator('.scene-card input[type=checkbox]').first();
+ await box.evaluate(el=>el.click());await page.locator('.selected-items-info').waitFor();
  await page.evaluate(()=>{
    const RealDate=Date;
    window.Date=class extends RealDate {
@@ -323,6 +325,8 @@ let browser,page;
    };
    document.dispatchEvent(new Event('visibilitychange'));
  });
+ await wait(300);assert.equal(await box.isChecked(),true,'the date changes during a selection');
+ await box.evaluate(el=>el.click());
  await check([]);
  await panel.getByText('Réinitialiser').click();
  await cards(22);
@@ -472,9 +476,13 @@ let browser,page;
  await page.evaluate(()=>{
    const now=Date.now.bind(Date);
    Date.now=()=>now()+65000;
+   scrollTo(0,500);
+   window.shown=[...document.querySelectorAll('.scene-card')];
    document.dispatchEvent(new Event('visibilitychange'));
  });
  await panel.locator('.bt-status').filter({hasText:/(^|\D)23 scènes/}).waitFor();
+ await cards(23);
+ assert.deepEqual(await page.evaluate(()=>[shown.length,shown.every(el=>el.isConnected),scrollY>=500]),[22,true,true]);
  await page.goto(url+'/plugins/better-tag?view=collections');
  await page.getByText(/\+1 nouveauté/).click();
  await page.reload();
@@ -640,6 +648,181 @@ let browser,page;
  await status.filter({hasText:'Tag indisponible'}).waitFor();
  assert.equal(await page.locator('.scene-card').count(),0);
  console.log('PASS collection on a deleted tag says so and lists nothing');
+ // A second browser profile, in English and with two tabs, for pending fields, saved data and sync.
+ const profile=await browser.newContext({viewport:{width:1450,height:900}}),one=await profile.newPage(),two=await profile.newPage();
+ for(const q of [one,two]){watch(q);q.setDefaultTimeout(6000);}
+ page=one;
+ const bar=one.locator('.bt-size'),board=one.locator('.bt-library');
+ const list=async(q,query='')=>{await q.goto(url+'/scenes?perPage=24'+query);await q.locator('.bt-size').waitFor();};
+ const library=async()=>{await one.goto(url+'/plugins/better-tag?view=collections');await board.locator('.bt-sync').waitFor();};
+ const stored=key=>one.evaluate(k=>JSON.parse(localStorage.getItem('betterTag.'+k)),key);
+ const put=(key,value)=>one.evaluate(([k,v])=>localStorage.setItem('betterTag.'+k,JSON.stringify(v)),[key,value]);
+ const names=async key=>(await stored(key)).map(x=>x.name);
+ const total=n=>bar.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+n+' scenes')}).waitFor();
+ const alert=text=>one.locator('.bt-size,.bt-library').getByRole('alert').filter({hasText:text}).waitFor();
+ // Replies to the next questions, in order.
+ const answer=(...replies)=>{
+   const reply=async d=>{
+     const yes=replies.shift();
+     if(!replies.length)one.off('dialog',reply);
+     await (yes?d.accept():d.dismiss());
+   };
+   one.on('dialog',reply);
+ };
+ await list(one);
+ await bar.locator('.bt-open-tags').click();
+ await bar.locator('.bt-slot input[type=search]').first().fill('Forest');
+ await bar.locator('.bt-slot').first().getByRole('option').first().click();
+ await bar.locator('.bt-open-filters').click();
+ await bar.locator('[data-age=min]').fill('30');
+ await bar.getByText('≤ 500 MB',{exact:true}).click();await total(sized);
+ assert.deepEqual(await bar.locator('.bt-chips').locator('button').allTextContents(),['Size ×']);
+ assert.equal(await bar.locator('[data-age=min]').inputValue(),'30');
+ await bar.locator('[data-age=min]').press('Enter');await total(1);
+ assert.deepEqual(await bar.locator('.bt-chips').locator('button').allTextContents(),['Size ×','Performer age ≥ 30 ×']);
+ await bar.locator('.bt-open-tags').click();
+ await bar.locator('.bt-chosen').getByText('Forest').waitFor();
+ await bar.getByText('Changes pending',{exact:true}).waitFor();
+ await bar.locator('.bt-weight').first().fill('50');await bar.locator('.bt-weight').first().press('Enter');
+ await one.locator('.bt-score').first().waitFor();
+ assert.equal(await one.evaluate(()=>JSON.parse(sessionStorage.getItem('betterTag.size')).ranking.slots[0].weight),'50');
+ await bar.locator('.bt-reset').click();await bar.locator('.bt-chips').waitFor({state:'detached'});
+ await bar.locator('[data-age=min]').fill('18');await bar.locator('[data-age=min]').press('Enter');
+ const all=(await read()).length;
+ await bar.locator('.bt-status').filter({hasText:'2 scenes · '+(all-2)+' without known age excluded'}).waitFor();
+ await bar.locator('.bt-reset').click();
+ await bar.getByLabel('Added',{exact:true}).and(one.locator('select')).selectOption('calendar');
+ for(const i of [0,1])await bar.locator('input[type=date]').nth(i).fill('2020-01-01');
+ await bar.locator('input[type=date]').last().press('Enter');
+ await bar.locator('.bt-chips').getByText('Added ×').waitFor();await cards(24);
+ assert((await ids()).every(id=>Number(id)%2===0));
+ await bar.locator('.bt-reset').click();await bar.locator('.bt-chips').waitFor({state:'detached'});
+ console.log('PASS pending ranking and age stay pending, unknown ages are counted, Enter applies weights, ages and dates');
+ await list(two);
+ for(const [q,name] of [[one,'First tab'],[two,'Second tab']]){
+   await q.getByPlaceholder('Shortcut name').fill(name);await q.getByPlaceholder('Shortcut name').press('Enter');
+   await q.locator('.bt-size').getByText(name,{exact:true}).waitFor();
+ }
+ assert.deepEqual(await names('presets'),['First tab','Second tab']);
+ answer(false);await bar.getByLabel('Delete First tab').click();
+ assert.deepEqual(await names('presets'),['First tab','Second tab']);
+ answer(true);await bar.getByLabel('Delete First tab').click();
+ assert.deepEqual(await names('presets'),['Second tab']);
+ for(const q of [one,two])await q.locator('.bt-open-collections').click();
+ for(const q of [two,one]){
+   await q.locator('.bt-collection-name').fill(q===one?'From one':'From two');await q.locator('.bt-create').click();
+   await bar.locator('.bt-custom').getByText(q===one?'From one':'From two').waitFor();
+ }
+ assert.deepEqual(await names('collections'),['From two','From one']);
+ // A write from the same tab sends no event, like a change that has not arrived yet.
+ const unseen=(await stored('collections')).map(x=>({...x,folder:'Elsewhere'}));
+ await put('collections',unseen);
+ await bar.locator('.bt-collection-name').fill('Refused');await bar.locator('.bt-create').click();
+ await alert('Collections changed in another tab. Reload first.');
+ assert.deepEqual(await stored('collections'),unseen);
+ console.log('PASS shortcuts and collections saved in another tab are kept');
+ await list(one,'&q=Red');await bar.locator('.bt-collection-name').fill('Reds');await bar.locator('.bt-create').click();await total(23);
+ const reds=(await stored('collections')).at(-1).id;
+ assert.equal((await stored('seen.'+reds)).length,23);
+ await bar.locator('.bt-open-filters').click();await bar.getByText('≤ 500 MB',{exact:true}).click();await total(22);
+ await bar.locator('.bt-open-collections').click();await bar.locator('.bt-update').click();
+ await bar.getByText('Collection updated',{exact:true}).waitFor();
+ await one.waitForFunction(id=>JSON.parse(localStorage.getItem('betterTag.seen.'+id)||'[]').length===22,reds);
+ const good={collections:await stored('collections'),presets:await stored('presets'),['result.'+reds]:await stored('result.'+reds),['seen.'+reds]:await stored('seen.'+reds)};
+ const damaged={collections:[null,5,{a:1},...good.collections],presets:{a:1},['result.'+reds]:{ids:5,count:1,bytes:2},['seen.'+reds]:5};
+ for(const key in damaged)await put(key,damaged[key]);
+ await library();assert.equal(await board.locator('article').count(),3);
+ await list(one);assert.equal(await bar.locator('.bt-custom').count(),3);
+ // This list, without the search, stores its own result for the open collection.
+ await total(sized);
+ for(const key in good)await put(key,good[key]);
+ console.log('PASS changed rules reset the new count, damaged storage keeps the valid entries');
+ const wrong={...good.collections[0],date:{days:'x'}};
+ for(const text of ['{',JSON.stringify({version:1,items:[good.collections[0],wrong]})]){
+   await library();
+   await board.locator('input[type=file]').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from(text)});
+   await alert('Invalid collection file');
+   assert.deepEqual(await stored('collections'),good.collections);
+ }
+ const move=async(label,...order)=>{
+   await board.getByLabel(label).focus();await one.keyboard.press('Enter');
+   assert.deepEqual(await names('collections'),order);
+   assert.equal(await one.evaluate(()=>document.activeElement.getAttribute('aria-label')),label);
+ };
+ await move('Move up Reds','From two','Reds','From one');
+ await move('Move down Reds','From two','From one','Reds');
+ const redCard=board.locator('article').last();
+ await redCard.getByText('Edit',{exact:true}).click();
+ await redCard.getByLabel('Cover scene ID').fill(find('Blue1.mp4'));await redCard.getByText('Save',{exact:true}).click();
+ await alert('This scene is not in the last result of the collection.');
+ assert.equal((await stored('collections')).at(-1).cover,undefined);
+ await redCard.getByLabel('Cover scene ID').fill(find('Red9.mp4'));await redCard.getByText('Save',{exact:true}).click();
+ await redCard.locator('form').waitFor({state:'detached'});
+ assert.equal((await stored('collections')).at(-1).cover,Number(find('Red9.mp4')));
+ answer(false);await board.getByLabel('Delete From two').click();assert.equal(await board.locator('article').count(),3);
+ answer(true);await board.getByLabel('Delete From two').click();
+ await board.locator('article').nth(2).waitFor({state:'detached'});
+ assert.deepEqual(await names('collections'),['From one','Reds']);
+ await board.locator('.bt-lang').click();await board.getByText('Gérer les étiquettes',{exact:true}).waitFor();
+ await board.getByLabel('Supprimer Reds').waitFor();
+ await board.locator('.bt-lang').click();await board.getByText('Manage tags',{exact:true}).waitFor();
+ await one.locator('.navbar a[href="/plugins/better-tag"]').click();
+ await board.locator('.btm-numbers').waitFor();await board.locator('.bt-sync').waitFor({state:'hidden'});
+ await one.goBack();await board.locator('.bt-sync').waitFor();
+ console.log('PASS broken import, card order, cover, deletion, language button and menu link on the management page');
+ const config=async()=>(await gql('{configuration{plugins(include:["BetterTag"])}}')).configuration.plugins.BetterTag;
+ const configure=i=>gql('mutation($i:Map!){configurePlugin(plugin_id:"BetterTag",input:$i)}',{i});
+ const says=text=>board.locator('.bt-sync small[aria-live]').filter({hasText:text}).waitFor();
+ const disconnect=async copy=>{answer(true,copy);await board.locator('.bt-sync-disconnect').click();await board.locator('.bt-sync-enable').waitFor();};
+ // The other tab would sync the same changes too.
+ await two.close();
+ // The copy of the first profile and another setting must survive everything below.
+ await configure({...await config(),note:'kept'});
+ const before=await config(),saved=await stored('collections');
+ await board.locator('.bt-sync-enable').click();await says('Up to date');
+ const older=await config();assert.equal(Object.keys(older).length,Object.keys(before).length+1);
+ let late=true;
+ const overlap=async route=>{
+   if(!late||!route.request().postData()?.includes('BetterTagSync'))return route.fallback();
+   late=false;
+   const response=await route.fetch();await configure(older);await route.fulfill({response});
+ };
+ await one.route('**/graphql',overlap);
+ await board.getByLabel('Favorite Reds').click();await says('Conflict. Choose a version.');
+ await one.unroute('**/graphql',overlap);
+ answer(true);await board.locator('.bt-sync-push').click();await says('Up to date');
+ assert.equal((await stored('collections')).at(-1).star,true);
+ const {code:pairing}=await stored('pair'),synced=await config();
+ await disconnect(false);
+ assert.deepEqual(await config(),synced);assert.equal(await stored('pair'),null);
+ await board.getByLabel('Favorite Reds').click();assert.deepEqual((await stored('collections')).at(-1).star,false);
+ await board.locator('.bt-code').fill(pairing);answer(true);await board.locator('.bt-sync-join').click();
+ await board.getByLabel('Favorite Reds').and(one.locator('[aria-pressed=true]')).waitFor();
+ await says(/Received|Up to date/);
+ await disconnect(true);assert.deepEqual(await config(),before);
+ await board.locator('.bt-sync-enable').click();await says('Up to date');
+ await configure(before);await board.locator('.bt-sync-now').click();
+ await says('Server copy missing. Disconnect, then enable sync again.');
+ await disconnect(false);
+ assert.deepEqual(await stored('collections'),saved.map(x=>x.id===reds?{...x,star:true}:x));
+ console.log('PASS overlapping sync writes, missing server copy and both answers at Disconnect');
+ // Stash behind a reverse proxy that serves it under /stash.
+ const http=require('node:http'),outside=[];
+ const proxy=http.createServer((q,r)=>{
+   if(!q.url.startsWith('/stash/')){outside.push(q.url);return r.writeHead(404).end();}
+   q.pipe(http.request(url+q.url.slice(6),{method:q.method,headers:{...q.headers,'x-forwarded-prefix':'/stash'}},a=>{
+     r.writeHead(a.statusCode,a.headers);a.pipe(r);
+   }).on('error',()=>r.destroy()));
+ }).unref();
+ await new Promise(r=>proxy.listen(0,'127.0.0.1',r));
+ const mounted='http://127.0.0.1:'+proxy.address().port+'/stash';
+ await one.goto(mounted+'/scenes?perPage=24');
+ await one.locator('.bt-added').first().waitFor();
+ assert(await one.locator('.scene-card .bt-video-tags a').evaluateAll(a=>a.length>0&&a.every(x=>x.pathname==='/stash/scenes')));
+ await one.locator('.navbar a[href="/stash/plugins/better-tag"]').click();await board.locator('.btm-numbers').waitFor();
+ assert(await board.locator('.bt-library-links a').evaluateAll(a=>a.length===4&&a.every(x=>x.pathname.startsWith('/stash/'))));
+ assert.deepEqual(outside.filter(x=>/graphql|scene|plugin/.test(x)),[]);
+ console.log('PASS Stash served under a path prefix');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{

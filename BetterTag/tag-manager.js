@@ -102,7 +102,7 @@
     }).map(x=>x.name);
   }
   if(typeof window==='undefined'){module.exports={csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
-  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,
+  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,directory=()=>getTags(true),
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
     const fields=base+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
@@ -117,7 +117,7 @@
       const rows=[],seen=new Set();
       for(let page=1;;page++){
         const r=(await request('query BTManage($filter:FindFilterType!){findTags(filter:$filter){count tags{'+(light?'id name aliases':fields)+'}}}',
-          {filter:{page,per_page:light?500:100,sort:'id',direction:'ASC'}})).findTags;
+          {filter:{page,per_page:500,sort:'id',direction:'ASC'}})).findTags;
         if(!r.tags.length&&rows.length<r.count)throw Error('stale');
         for(const tag of r.tags){if(seen.has(tag.id))throw Error('stale');seen.add(tag.id);rows.push(tag);}
         if(progress(rows.length,r.count)===false)throw Error('stop');
@@ -282,7 +282,7 @@
       const a=useActions(t,()=>finish(true));
       const list=sorted([...selected].map(String));
       R.useEffect(()=>{a.preview(null);},[list.join(','),mode,from,to,extra]);
-      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(await getTags(true))),'btm-scenes'),a.report);
+      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await directory()))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
         if(!list.length||mode==='replace'&&from===to)throw Error('invalid');

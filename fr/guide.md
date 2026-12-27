@@ -50,14 +50,14 @@ Les critères restent actifs quand tu changes d’onglet, et un point signale le
 
 ## Utilisation
 
-- Cliquer sur FR pour activer le français dans ce navigateur.
-- Renseigner le minimum, le maximum ou les deux. Choisir Mo/Go (décimal) ou Mio/Gio (binaire) puis Appliquer. Les bornes sont inclusives. Effacer retire uniquement les limites de taille. Les deux flèches sélectionnent le tri natif par taille.
+- Clique sur FR pour activer le français dans ce navigateur.
+- Renseigne le minimum, le maximum ou les deux. Choisis Mo/Go (décimal) ou Mio/Gio (binaire) puis Appliquer. Les bornes sont inclusives. Effacer retire uniquement les limites de taille. Les deux flèches sélectionnent le tri natif par taille.
 - **Nouveautés non organisées** affiche les scènes qui ne sont pas marquées comme organisées, les plus récentes d’abord. Il se combine avec les autres critères, par exemple une période. Clique à nouveau pour le retirer.
 - Ajoutées récemment classe les scènes par date de création de la fiche dans Stash, de la plus récente à la plus ancienne. Modifier une fiche ne change pas sa date de création.
-- Le menu Ajout permet de limiter la liste à aujourd’hui ou au mois en cours ou aux 7, 30 ou 90 derniers jours calendaires, aujourd’hui inclus. Il remplace le critère natif de création existant. Toute période le retire. Les périodes glissent au retour sur l’onglet ou dans les 30 secondes après minuit si la page reste visible. Choisir les dates fixe un intervalle inclusif. Le critère natif peut afficher le lendemain comme borne supérieure pour inclure toute la dernière journée.
+- Le menu Ajout permet de limiter la liste à aujourd’hui ou au mois en cours ou aux 7, 30 ou 90 derniers jours calendaires, aujourd’hui inclus. Il remplace le critère natif de création existant. Toute période le retire. Les périodes glissent au retour sur l’onglet ou dans les 30 secondes après minuit si la page reste visible. **Choisir les dates…** fixe un intervalle inclusif. Le critère natif peut afficher le lendemain comme borne supérieure pour inclure toute la dernière journée.
 - Chaque miniature de la grille indique la date de création de la scène et la taille cumulée. Une requête récupère les dates de la page visible.
 - Utilise les boutons rapides ou choisis une taille, une période, un âge, des poids et un tri. Saisis un nom unique et clique sur ☆ Enregistrer. Clique sur le raccourci pour le rappeler ou sur × pour le supprimer. Un raccourci n’enregistre ni la recherche ni les autres critères Stash, et laisse ceux de la liste en place. Crée une collection pour les garder aussi. Réinitialiser efface tous les critères actifs en conservant la recherche et le tri.
-- Cliquer sur Better Filter pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
+- Clique sur Better Filter pour replier ou déplier le panneau. Le navigateur conserve cet état, la langue et les raccourcis.
 
 ## Âge du performer
 
@@ -69,20 +69,20 @@ Les scènes sans aucune de ces dates, sans performer ou sans date de naissance c
 
 La taille additionne les fichiers vidéo distincts indexés pour chaque scène. Elle peut dater du dernier scan. Les scènes de taille inconnue sont comptées à part et exclues si une borne est active. Le badge est arrondi, la comparaison se fait en octets.
 
-Les filtres de taille, d’âge et de poids sont conservés dans l’onglet pendant la navigation et après actualisation. Efface-les avant une recherche sans rapport. Ils ne sont pas transmis aux filtres sauvegardés, URL, files de lecture, opérations globales ou clients externes. Le cumul de durée est masqué quand une borne est active. Le navigateur charge les tailles par lots de 500 avant pagination et les garde en mémoire jusqu’à 60 secondes. Utiliser Actualiser après une modification de la bibliothèque. Des changements simultanés peuvent nécessiter un nouvel essai.
+Les filtres de taille, d’âge et de poids sont conservés dans l’onglet pendant la navigation et après actualisation. Efface-les avant une recherche sans rapport. Ils ne sont pas transmis aux filtres sauvegardés, URL, files de lecture, opérations globales ou clients externes. Le cumul de durée est masqué quand une borne est active. Le navigateur charge les tailles par lots de 500 avant pagination et les garde en mémoire jusqu’à 60 secondes. Utilise Actualiser après une modification de la bibliothèque. Des changements simultanés peuvent nécessiter un nouvel essai.
 
 ## Collections intelligentes
 
-Ouvrir **Collections** dans Scènes. Choisis un modèle ou règle la recherche, les critères Stash, la taille, la date, l’âge et les poids, puis donne un nom et clique sur **Créer**. Les cases ajoutent des conditions à la collection enregistrée : **4K+**, **Sans tags**, **Audio multiple** et **Sous-titres FR**. Le navigateur conserve les règles sans créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
+Ouvre **Collections** dans Scènes. Choisis un modèle ou règle la recherche, les critères Stash, la taille, la date, l’âge et les poids, puis donne un nom et clique sur **Créer**. Les cases ajoutent des conditions à la collection enregistrée : **4K+**, **Sans tags**, **Audio multiple** et **Sous-titres FR**. Le navigateur conserve les règles sans créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
 
 - **Ajouts des 7 derniers jours** inclut aujourd’hui. **4K et plus ce mois-ci** commence au premier jour du mois en cours. Un fichier vidéo au moins doit atteindre 3840 × 2160 dans un sens ou dans l’autre.
 - **Jamais regardées > 10 Go** et **Sans tags > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
 - **Plusieurs pistes audio** utilise le résumé du MKV principal fourni par BetterPlayer. **Sous-titres français** associe les pistes intégrées de cet index aux codes de langue des sous-titres référencés par Stash. Si l’index est absent ou incomplet, seules les correspondances connues s’affichent. Better Filter ne déclenche aucun scan.
 - **Gain potentiel à 5 Mb/s** estime l’espace gagné par fichier à un débit cible de 5 Mb/s, audio compris. Les médias restent intacts.
 
-L’ouverture d’une collection remplace les critères de la liste. **Quitter la collection** rétablit les filtres précédents. **Mettre à jour la collection** enregistre les changements et permet de renommer une collection personnelle. Le bouton × supprime uniquement sa définition locale après confirmation. Pour personnaliser un modèle, créer une copie nommée. Les noms, termes de recherche et règles restent dans le profil de ce navigateur.
+L’ouverture d’une collection remplace les critères de la liste. **Quitter la collection** rétablit les filtres précédents. **Mettre à jour la collection** enregistre les changements et permet de renommer une collection personnelle. Le bouton × supprime uniquement sa définition locale après confirmation. Pour personnaliser un modèle, crée une copie nommée. Les noms, termes de recherche et règles restent dans le profil de ce navigateur.
 
-Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par défaut pendant que la liste est visible. Choisir 1, 5, 15 ou 30 minutes dans Actualisation. Le délai est vérifié toutes les 10 secondes et au retour sur l’onglet. Une sélection de fiches suspend l’actualisation périodique. **Actualiser** force une vérification immédiate. Les changements apportés à la vue active doivent être enregistrés pour être conservés à la prochaine ouverture. Les collections fermées sont recalculées à leur réouverture, selon les derniers index Stash et BetterPlayer.
+Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par défaut pendant que la liste est visible. Choisis 1, 5, 15 ou 30 minutes dans Actualisation. Le délai est vérifié toutes les 10 secondes et au retour sur l’onglet. Une sélection de fiches suspend l’actualisation périodique. **Actualiser** force une vérification immédiate. Les changements apportés à la vue active doivent être enregistrés pour être conservés à la prochaine ouverture. Les collections fermées sont recalculées à leur réouverture, selon les derniers index Stash et BetterPlayer.
 
 ## Logique des tags
 
@@ -90,12 +90,12 @@ Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par d
 
 ## Tags pondérés
 
-Dans Scènes, ouvrir **Classer par tags** et choisir jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Régler les poids, le score minimum inclusif puis cliquer sur **Appliquer le classement**.
+Dans Scènes, ouvre **Classer par tags** et choisis jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Règle les poids et le score minimum inclusif, puis clique sur **Appliquer le classement**.
 
 - Les poids initiaux sont 60, 30 et 10. Les poids et le seuil acceptent des entiers de 0 à 100. Si des rôles positifs existent, la somme de leurs poids doit dépasser zéro. Score = 100 × max(0, poids positifs trouvés − pénalités) / somme des poids positifs. Avec seulement des exclusions et pénalités, le score de départ vaut 100. Avec trois tags, le premier et le troisième donnent 70 %. Si seuls les deux premiers tags sont sélectionnés, le premier donne 66,67 %. Le seuil est appliqué avant arrondi. À zéro, les conditions obligatoires et exclusions restent actives.
 - **Exiger tous les tags** impose chaque tag de rôle positif, même de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
 - Le tri par pertinence classe par score décroissant, puis par taille dans le sens choisi et enfin par identifiant croissant. Les tailles inconnues arrivent en dernier à score égal. Le menu natif indique la taille pendant ce classement. **Garder le tri Stash** conserve le seuil et les scores sans trier par score. Les flèches Taille permettent de classer par taille seule. **Retirer la pondération** supprime aussi le seuil.
-- Seuls les tags de la scène sont évalués. Les filtres natifs, les bornes de taille et l’âge se combinent avant pagination. Les raccourcis conservent les noms, identifiants et réglages dans le navigateur. Après une modification des tags, actualiser la liste. Retirer ou remplacer les tags supprimés dans les raccourcis concernés.
+- Seuls les tags de la scène sont évalués. Les filtres natifs, les bornes de taille et l’âge se combinent avant pagination. Les raccourcis conservent les noms, identifiants et réglages dans le navigateur. Après une modification des tags, actualise la liste. Retire ou remplace les tags supprimés dans les raccourcis concernés.
 
 ## Tests
 

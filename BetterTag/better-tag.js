@@ -680,6 +680,7 @@
     if(expected&&JSON.stringify(old)!==JSON.stringify(expected)) return 'otherTab';
     return write(localStorage,'backup',old)&&write(localStorage,'collections',next)?null:'storage';
   }
+  const nameTaken=(name,items,t,id)=>[...recipes(t),...items].some(x=>x.id!==id&&x.name===name);
   const otherTab=['Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'];
   // Only encrypted collection definitions leave this browser. Pairing codes stay local.
   const to64=bytes=>btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join(''));
@@ -907,7 +908,7 @@
             btn('↑',()=>move(x.id,index-1),{disabled:index===0}),btn('↓',()=>move(x.id,index+1),{disabled:index===items.length-1})),
           editing?.id===x.id&&h('form',{onSubmit:e=>{
             e.preventDefault();const name=editing.name.trim();
-            if(!name||items.some(y=>y.id!==x.id&&y.name===name))return warn(t('Choose a unique name','Choisis un nom unique'));
+            if(!name||(name!==x.name&&nameTaken(name,items,t,x.id)))return warn(t('Choose a unique name','Choisis un nom unique'));
             replace({...editing,name});filter('');
           }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
             h('label',{key:k},label,h('input',{className:'form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
@@ -1153,7 +1154,7 @@
     }
     function saveCollection(replace=false) {
       const label=title.trim()||(replace?collectionName:'');
-      if(!label||[...templates,...library].some(p=>p.name===label&&(!replace||p.id!==smart.id)))
+      if(!label||(!(replace&&label===collectionName)&&nameTaken(label,library,t,replace?smart.id:null)))
         return warn('collectionName');
       try {
         storageOptions(draft);
@@ -1161,7 +1162,8 @@
         const item={...(replace?currentItem:{}),...snapshot(draft),id,name:label,flags:{
           multi:!!flags.multi,french:!!flags.french,uhd:!!flags.uhd,untagged:!!flags.untagged
         }};
-        if(persist([...library.filter(x=>x.id!==id),item])) loadCollection(item);
+        if(!persist(replace?library.map(x=>x.id===id?item:x):[...library,item])) return;
+        loadCollection(item);
       } catch(e) {warn(e.message);}
     }
     function removeCollection(item) {

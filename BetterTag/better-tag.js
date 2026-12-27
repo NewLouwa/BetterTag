@@ -437,6 +437,15 @@
   function write(storage,key,value) {
     try {storage.setItem('betterTag.'+key,JSON.stringify(value));return true;} catch {return false;}
   }
+  const usable=x=>!!x&&typeof x==='object'&&typeof x.name==='string'&&!!x.draft&&typeof x.draft==='object';
+  // Stored lists can be damaged by hand edits. Keep the entries of the expected kind, or the fallback if it is no list.
+  function list(key,fallback=[],storage=localStorage) {
+    const value=read(storage,key,null);
+    if(!Array.isArray(value)) return fallback;
+    if(['collections','presets','backup'].includes(key)) return value.filter(usable);
+    const kind=key==='operations'?'object':key==='ignored'?'string':'number';
+    return value.filter(x=>x!=null&&typeof x===kind);
+  }
   function restoredSize() {
     const draft=read(sessionStorage,'size',null);
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
@@ -447,7 +456,7 @@
     return (bytes/1000**unit).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={list,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -526,7 +535,7 @@
         signal.throwIfAborted();
         if(members) {
           const id=range.smart.id;
-          if(!read(localStorage,'seen.'+id,null))write(localStorage,'seen.'+id,members);
+          if(!list('seen.'+id,null))write(localStorage,'seen.'+id,members);
           write(localStorage,'result.'+id,{ids:members,count,bytes:filesize,unknown:partial,at:Date.now()});
         }
         report({unknown,count,stats,cards,at:Date.now()});
@@ -667,7 +676,7 @@
   const french=()=>localStorage.getItem('betterTag.lang')==='fr';
   // Returns null, or the reason: another tab or the sync changed the library, or storage is full.
   function saveLibrary(next,expected) {
-    const old=read(localStorage,'collections',[]);
+    const old=list('collections');
     if(expected&&JSON.stringify(old)!==JSON.stringify(expected)) return 'otherTab';
     return write(localStorage,'backup',old)&&write(localStorage,'collections',next)?null:'storage';
   }
@@ -701,12 +710,12 @@
       const raw=Uint8Array.from(token.match(/../g),x=>parseInt(x,16));
       const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
       const slot='v1'+await signatureOf(raw);
-      const items=read(localStorage,'collections',[]);
+      const items=list('collections');
       const local=JSON.stringify(items);
       const bytes=new TextEncoder().encode(local);
       const hash=await signatureOf(bytes);
       const cfg=await vault(),remote=cfg[slot];
-      const unchanged=()=>JSON.stringify(read(localStorage,'collections',[]))===local&&
+      const unchanged=()=>JSON.stringify(list('collections'))===local&&
         JSON.stringify(read(localStorage,'pair',null))===JSON.stringify(initial);
       if(!unchanged())return 'changed';
       if(!remote&&mode!=='create')throw Error('code');
@@ -715,7 +724,7 @@
       if(mode==='join'||mode==='pull'||(mode==='auto'&&newer)){
         const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(remote.iv)},key,from64(remote.data));
         const library=JSON.parse(new TextDecoder().decode(decoded));
-        if(!Array.isArray(library))throw Error();
+        if(!Array.isArray(library)||!library.every(usable))throw Error();
         const digest=await signatureOf(decoded);
         if(!unchanged())return 'changed';
         if(saveLibrary(library))throw Error();
@@ -748,7 +757,7 @@
       show('busy');
       try{
         const state=await exchange(mode,code);
-        if(state==='received'||state==='changed')onReceive(read(localStorage,'collections',[]));
+        if(state==='received'||state==='changed')onReceive(list('collections'));
         show(state);type('');
       }catch(e){show(['large','code'].includes(e.message)?e.message:'failed');}
     };
@@ -761,7 +770,7 @@
     },[items,paired?.code,available]);
     R.useEffect(()=>{
       const update=e=>{
-        if(e.key==='betterTag.collections')onReceive(read(localStorage,'collections',[]));
+        if(e.key==='betterTag.collections')onReceive(list('collections'));
         if(e.key==='betterTag.pair'){reveal(false);show('changed');}
       };
       window.addEventListener('storage',update);return ()=>window.removeEventListener('storage',update);
@@ -821,7 +830,7 @@
   function Grid() {
     const t=(en,fr)=>french()?fr:en;
     const [view,go]=R.useState(()=>new URLSearchParams(location.search).get('view')==='collections'?'collections':'overview');
-    const [items,setItems]=R.useState(()=>read(localStorage,'collections',[]));
+    const [items,setItems]=R.useState(()=>list('collections'));
     const [folder,filter]=R.useState('');
     const [error,warn]=R.useState('');
     const [editing,edit]=R.useState(null);
@@ -870,8 +879,8 @@
     }
     const btn=(label,onClick,props={})=>h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},label);
     function card(x){
-      const key='result.'+x.id, data=read(localStorage,key,null),ids=data?.ids||[];
-      const seen=new Set(read(localStorage,'seen.'+x.id,ids));
+      const key='result.'+x.id, data=read(localStorage,key,null),ids=Array.isArray(data?.ids)?data.ids:[];
+      const seen=new Set(list('seen.'+x.id,ids));
       const fresh=ids.filter(id=>!seen.has(id)).length;
       const cover=ids.includes(x.cover)?x.cover:ids[0];
       const index=items.indexOf(x);
@@ -918,9 +927,9 @@
         btn(t('Import JSON','Importer JSON'),()=>file.current.click()),
         h('input',{ref:file,type:'file',hidden:true,accept:'.json',onChange:importFile}),
         btn(t('Restore previous version','Restaurer la version précédente'),()=>{
-          const prior=read(localStorage,'backup',null);
+          const prior=list('backup',null);
           if(prior&&confirm(t('Restore previous collections?','Restaurer les collections précédentes ?'))){save(prior);filter('');}
-        },{disabled:!read(localStorage,'backup',null)})),
+        },{disabled:!list('backup',null)})),
       error&&h('p',{role:'alert'},error),
       h('div',{className:'bt-grid'},...items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1))).map(card))));
   }
@@ -1023,7 +1032,7 @@
     }
     const [rule,remember]=R.useState(()=>read(sessionStorage,'period',null));
     const [fold,foldBar]=R.useState(()=>read(localStorage,'fold',false));
-    const [presets,save]=R.useState(()=>read(localStorage,'presets',[]));
+    const [presets,save]=R.useState(()=>list('presets'));
     const [name,rename]=R.useState('');
     const [calendar,open]=R.useState(false);
     const [from,start]=R.useState(rule?.from||'');
@@ -1063,7 +1072,7 @@
       document.addEventListener('visibilitychange',tick);
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
     },[period,monthly,signature,filter]);
-    const [library,setLibrary]=R.useState(()=>read(localStorage,'collections',[]));
+    const [library,setLibrary]=R.useState(()=>list('collections'));
     const [tab,selectTab]=R.useState(()=>{
       const saved=read(localStorage,'tab',active?.draft.smart?'collections':'filters');
       return ['tags','collections'].includes(saved)?saved:'filters';

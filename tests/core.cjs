@@ -311,3 +311,18 @@ test('each panel error message has its own key, so none hides another',()=>{
  const keys=[...map.matchAll(/^\s*(\w+):t\(/gm)].map(x=>x[1]);
  assert(keys.length>10);assert.deepEqual(keys,[...new Set(keys)]);
 });
+test('damaged stored lists fall back to their valid entries',()=>{
+ const {list}=require('../BetterTag/better-tag.js');
+ const from=(key,raw,...rest)=>list(key,rest[0],{getItem:k=>k==='betterTag.'+key?raw:null});
+ const good={name:'A',draft:{min:''}};
+ for(const key of ['collections','presets','backup']){
+   for(const raw of [null,'{"a":1}','"text"','5','not json','null'])assert.deepEqual(from(key,raw),[]);
+   assert.deepEqual(from(key,JSON.stringify([null,5,'x',{},{name:'B'},{name:3,draft:{}},good])),[good]);
+ }
+ assert.equal(from('backup','{}',null),null);
+ assert.deepEqual(from('backup','[]',null),[]);
+ assert.deepEqual(from('operations','[null,5,{"key":"a"}]'),[{key:'a'}]);
+ assert.deepEqual(from('ignored','["1-2",null,3]'),['1-2']);
+ assert.deepEqual(from('seen.custom-1','[1,null,"2",3]'),[1,3]);
+ assert.deepEqual(from('seen.custom-1','{}',[7]),[7]);
+});

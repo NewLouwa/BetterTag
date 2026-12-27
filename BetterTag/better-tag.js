@@ -1282,11 +1282,11 @@
     function removeCollection(item) {
       if(dropCollection(item,library,t,persist)&&smart?.id===item.id) leave();
     }
+    const bpNeeded=smart?.multi||smart?.french;
+    const partial=!tracks||tracks.unavailable||tracks.pending||tracks.errors;
     function collectionUI() {
       const condition=(key,label)=>h('label',{key},h('input',{type:'checkbox',checked:!!flags[key],
         onChange:()=>choose({...flags,[key]:!flags[key]})}),label);
-      const bpNeeded=smart?.multi||smart?.french;
-      const partial=!tracks||tracks.unavailable||tracks.pending||tracks.errors;
       return h('section',{className:'bt-collections'},
         h('div',{className:'bt-row'},
           h('strong',null,t('Smart collections','Collections intelligentes')),
@@ -1323,9 +1323,7 @@
           h('small',null,selected?t('Refresh paused during selection','Actualisation suspendue pendant la sélection'):
             status.at?t('Last check ','Dernière vérification ')+new Date(status.at).toLocaleTimeString(fr?'fr':'en'):
             status.failed?t('Refresh failed','Échec de l’actualisation'):t('Refreshing…','Actualisation…'))),
-        bpNeeded&&h('small',{className:'bt-index'},partial?
-          t('BetterPlayer index missing or incomplete. Only known matches are shown.',
-            'Index BetterPlayer absent ou incomplet. Seules les correspondances connues sont affichées.'):
+        bpNeeded&&!partial&&h('small',{className:'bt-index'},
           t('Embedded tracks from BetterPlayer’s indexed MKV files.','Pistes intégrées des MKV indexés par BetterPlayer.')));
     }
     // Start from storage, not from this tab's copy: another tab may have saved shortcuts since.
@@ -1498,6 +1496,8 @@
         storage:t('Browser storage unavailable.','Stockage du navigateur indisponible.'),
         name:t('Choose a new shortcut name.','Choisir un nom de raccourci unique.')
       })[error]||t('Use a positive number or zero.','Saisir un nombre positif ou zéro.')),
+      !fold&&bpNeeded&&partial&&h('small',{className:'bt-index'},t('BetterPlayer index missing or incomplete. Only known matches are shown.',
+        'Index BetterPlayer absent ou incomplet. Seules les correspondances connues sont affichées.')),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
       !fold&&tab==='filters'&&filterUI(),
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),

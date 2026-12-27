@@ -1089,6 +1089,17 @@
     // The number makes a repeated error a new element, so it is announced again.
     const [{error,times},alarm]=R.useState({error:'',times:0});
     const warn=id=>alarm(old=>id||old.error?{error:id,times:old.times+1}:old);
+    const form=R.useRef(null),pressed=R.useRef(null);
+    // When the button just used is gone, keyboard focus goes to a control of the same row, or to the panel title.
+    R.useEffect(()=>{
+      const last=pressed.current;
+      if(!last||last.button.isConnected) return;
+      pressed.current=null;
+      if(document.activeElement!==document.body) return;
+      const row=last.row?.isConnected&&last.row;
+      (row&&(row.querySelector('.bt-add-tag,.bt-collection-name')||row.querySelector('button,input,select'))||
+        form.current.querySelector('.bt-toggle')).focus({preventScroll:true});
+    });
     const invalid=id=>error===id?{'aria-invalid':true,'aria-describedby':'bt-alert'}:{};
     const t=(en,frText)=>fr?frText:en;
     const {filter,setFilter,listSelect}=toolbar;
@@ -1453,7 +1464,11 @@
             'Les raccourcis ne gardent ni la recherche ni les critères Stash. Utilise une collection pour les garder.'))));
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
-    return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onClickCapture:()=>tell(false),onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
+    return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',ref:form,onClickCapture:e=>{
+      const button=e.target.closest('button');
+      pressed.current=button&&{button,row:button.closest('.bt-line-body,.bt-tags,.bt-collections')};
+      tell(false);
+    },onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button([h('span',{key:0,'aria-hidden':true},fold?'▸ ':'▾ '),'Better Filter'],toggle,undefined,'bt-toggle',{'aria-expanded':!fold}),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),

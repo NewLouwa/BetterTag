@@ -906,6 +906,14 @@
     const [error,warn]=R.useState('');
     const [editing,edit]=R.useState(null);
     const [version,update]=R.useReducer(n=>n+1,0);
+    const shown=items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1)));
+    // After a move, an edit or a deletion the button used may be gone or detached. Keyboard focus goes on from this element.
+    const back=R.useRef('');
+    R.useEffect(()=>{
+      if(editing||!back.current) return;
+      if(document.activeElement===document.body) document.getElementById(back.current)?.focus();
+      back.current='';
+    });
     const drag=R.useRef(null);
     const file=R.useRef(null);
     function save(next) {
@@ -953,8 +961,13 @@
     function card(x){
       const {data,ids,fresh}=results.get(x.id);
       const cover=ids.includes(x.cover)?x.cover:ids[0];
-      const index=items.indexOf(x);
+      const index=items.indexOf(x),place=shown.indexOf(x);
       const title=t('Open','Ouvrir');
+      const arrow=(step,id,label,name)=>{
+        const next=shown[place+step];
+        return btn(label,()=>{back.current=id+x.id;if(next)move(x.id,items.indexOf(next));},
+          {id:id+x.id,className:'btn btn-secondary btn-sm'+(next?'':' disabled'),'aria-disabled':!next,'aria-label':name+x.name});
+      };
       return h('article',{key:x.id,draggable:!editing,onDragStart:e=>{drag.current=x.id;e.dataTransfer.setData('text/plain',x.id);},
         onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();move(drag.current,index);drag.current=null;},onDragEnd:()=>drag.current=null},
         cover&&h('img',{loading:'lazy',src:base+'/scene/'+cover+'/screenshot',alt:''}),
@@ -969,18 +982,18 @@
           h('div',{className:'bt-row'},
             btn(title,()=>{if(write(sessionStorage,'pending',x.id))location.assign(base+'/scenes');else warn(t('Storage unavailable','Stockage indisponible'));},{className:'btn btn-primary btn-sm bt-launch'}),
             ids.length>0&&btn(t('Random scene','Scène aléatoire'),()=>location.assign(base+'/scenes/'+ids[Math.floor(Math.random()*ids.length)])),
-            btn(t('Edit','Modifier'),()=>edit(x)),
+            btn(t('Edit','Modifier'),()=>{back.current='bt-edit-'+x.id;edit(x);},{id:'bt-edit-'+x.id,'aria-expanded':editing?.id===x.id}),
             btn(t('Duplicate','Dupliquer'),()=>{
               let name=x.name+' (2)',n=3;while(items.some(y=>y.name===name))name=x.name+' ('+(n++)+')';
               save([...items,{...x,id:'custom-'+Date.now(),name}]);
             }),
-            btn('↑',()=>move(x.id,index-1),{disabled:index===0}),btn('↓',()=>move(x.id,index+1),{disabled:index===items.length-1})),
+            arrow(-1,'bt-up-','↑',t('Move up ','Monter ')),arrow(1,'bt-down-','↓',t('Move down ','Descendre '))),
           editing?.id===x.id&&h('form',{onSubmit:e=>{
             e.preventDefault();const name=editing.name.trim();
             if(!name||(name!==x.name&&nameTaken(name,items,t,x.id)))return warn(t('Choose a unique name','Choisis un nom unique'));
             replace({...editing,name});filter('');
           }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
-            h('label',{key:k},label,h('input',{className:'text-input form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
+            h('label',{key:k},label,h('input',{className:'text-input form-control',autoFocus:k==='name',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
     return h('main',{className:'container bt-library',lang:french()?'fr':'en'},
@@ -1002,7 +1015,7 @@
           if(prior&&confirm(t('Restore previous collections?','Restaurer les collections précédentes ?'))){save(prior);filter('');}
         },{disabled:!list('backup',null)})),
       error&&h('p',{role:'alert'},error),
-      h('div',{className:'bt-grid'},...items.filter(x=>!folder||(folder==='*'?x.star:x.folder===folder.slice(1))).map(card))));
+      h('div',{className:'bt-grid'},...shown.map(card))));
   }
   api.register.route(route,Grid);
   api.patch.before('MainNavBar.MenuItems',props=>{

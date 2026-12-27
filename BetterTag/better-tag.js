@@ -664,7 +664,7 @@
     const changed=JSON.stringify(active?.draft?.ranking)!==JSON.stringify(spec);
     const selected=spec.slots.some(s=>s.id);
     // Without any tag left, applying removes the active ranking.
-    const usable=selected||active?.range.tags;
+    const ready=selected||active?.range.tags;
     const missing=tags&&spec.slots.some(s=>s.id&&!tags.some(x=>x.id===s.id));
     const option=(field,label)=>h('label',null,h('input',{type:'checkbox',checked:spec[field],
       onChange:()=>edit({[field]:!spec[field]})}),label);
@@ -699,9 +699,9 @@
           h('option',{value:'DESC'},t('Relevance → size ↓','Pertinence → taille ↓')),
           h('option',{value:'ASC'},t('Relevance → size ↑','Pertinence → taille ↑')),
           h('option',{value:'native'},t('Keep Stash sort','Garder le tri Stash'))),
-        h('button',{type:'submit',disabled:!!missing||!usable||!tags,className:'btn btn-sm btn-primary bt-rank'},t('Apply ranking','Appliquer le classement')),
+        h('button',{type:'submit',disabled:!!missing||!ready||!tags,className:'btn btn-sm btn-primary bt-rank'},t('Apply ranking','Appliquer le classement')),
         button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
-        usable&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
+        ready&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
   }
   // Stash can be served under a path prefix. It is empty at the root.
   const base=document.querySelector('base')?new URL(document.baseURI).pathname.replace(/\/+$/,''):'';
@@ -1570,8 +1570,7 @@
             write(sessionStorage,'size',null);write(sessionStorage,'period',null);
           }
         }},tag.name||'#'+tag.id)),
-      tags.length>5&&h('button',{type:'button','aria-expanded':all,'aria-label':all?(fr?'Moins de tags':'Less tags'):
-        fr?'Afficher '+(tags.length-5)+' autres tags':'Show '+(tags.length-5)+' more tags',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
+      tags.length>5&&h('button',{type:'button','aria-expanded':all,'aria-label':all?undefined:'+'+(tags.length-5)+' tags',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
   }
   api.patch.after('ScenePlayer',(...args)=>{
     const result=args.pop(),scene=args[0]?.scene;

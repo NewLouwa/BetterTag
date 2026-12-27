@@ -801,17 +801,18 @@
       if(!unchanged())return 'changed';
       if(latest[slot]?.rev!==remote?.rev)return 'conflict';
       await configure({...latest,[slot]:record});
-      // Keep a new code at once: leaving the page during the check would lose it.
-      const saved=mode==='create'?{code:token,rev:record.rev,hash}:initial;
-      if(saved!==initial&&!write(localStorage,'pair',saved))throw Error();
+      // Store the new state at once: leaving the page during the check would lose the code, or look like a conflict later.
+      const saved={code:token,rev:record.rev,hash};
+      if(!write(localStorage,'pair',saved))throw Error();
       // Stash stores all plugin settings as one block, so a write from another device in the same instant can undo this one.
       await new Promise(done=>setTimeout(done,1500));
-      if((await vault())[slot]?.rev!==record.rev){
+      const kept=(await vault())[slot]?.rev===record.rev;
+      if(JSON.stringify(read(localStorage,'pair',null))!==JSON.stringify(saved))return 'changed';
+      if(!kept){
         if(mode==='create')throw Error('gone');
+        write(localStorage,'pair',initial);
         return 'conflict';
       }
-      if(JSON.stringify(read(localStorage,'pair',null))!==JSON.stringify(saved))return 'changed';
-      if(!write(localStorage,'pair',{code:token,rev:record.rev,hash}))throw Error();
       return JSON.stringify(list('collections'))===local?'ok':'again';
     }finally{busy=false;}
   }

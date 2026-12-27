@@ -305,3 +305,9 @@ test('age filter is inclusive, needs one matching performer and applies before p
  assert.throws(()=>pick('30','25'),/range/);
  for(const bad of ['17','x','25.5','-1'])assert.throws(()=>pick(bad,''),/age/);
 });
+test('each panel error message has its own key, so none hides another',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../BetterTag/better-tag.js'),'utf8');
+ const map=source.match(/role:'alert'\},\(\{([\s\S]*?)\}\)\[error\]/)[1];
+ const keys=[...map.matchAll(/^\s*(\w+):t\(/gm)].map(x=>x[1]);
+ assert(keys.length>10);assert.deepEqual(keys,[...new Set(keys)]);
+});

@@ -665,11 +665,13 @@
   }
   const route='/plugins/better-tag';
   const french=()=>localStorage.getItem('betterTag.lang')==='fr';
-  function saveLibrary(next) {
+  // Returns null, or the reason: another tab or the sync changed the library, or storage is full.
+  function saveLibrary(next,expected) {
     const old=read(localStorage,'collections',[]);
-    if(!write(localStorage,'backup',old)) return false;
-    return write(localStorage,'collections',next);
+    if(expected&&JSON.stringify(old)!==JSON.stringify(expected)) return 'otherTab';
+    return write(localStorage,'backup',old)&&write(localStorage,'collections',next)?null:'storage';
   }
+  const otherTab=['Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'];
   // Only encrypted collection definitions leave this browser. Pairing codes stay local.
   const to64=bytes=>btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join(''));
   const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -716,7 +718,7 @@
         if(!Array.isArray(library))throw Error();
         const digest=await signatureOf(decoded);
         if(!unchanged())return 'changed';
-        if(!saveLibrary(library))throw Error();
+        if(saveLibrary(library))throw Error();
         if(!write(localStorage,'pair',{code:token,rev:remote.rev,hash:digest}))throw Error();
         return 'received';
       }
@@ -827,9 +829,8 @@
     const drag=R.useRef(null);
     const file=R.useRef(null);
     function save(next) {
-      if(JSON.stringify(items)!==JSON.stringify(read(localStorage,'collections',[])))
-        return warn(t('Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'));
-      if(!saveLibrary(next)) return warn(t('Storage full','Stockage saturé'));
+      const failed=saveLibrary(next,items);
+      if(failed) return warn(failed==='otherTab'?t(...otherTab):t('Storage full','Stockage saturé'));
       setItems(next);edit(null);warn('');
     }
     function replace(item){save(items.map(x=>x.id===item.id?item:x));}
@@ -1133,8 +1134,8 @@
       else submit({...draft,smart:null});
     }
     function persist(next) {
-      if(JSON.stringify(library)!==JSON.stringify(read(localStorage,'collections',[]))){warn('conflict');return false;}
-      if(!saveLibrary(next)){warn('storage');return false;}
+      const failed=saveLibrary(next,library);
+      if(failed){warn(failed);return false;}
       setLibrary(next);warn('');return true;
     }
     function saveCollection(replace=false) {
@@ -1351,7 +1352,7 @@
       !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
       !fold&&tab==='collections'&&collectionUI(),
       error&&h('span',{role:'alert'},({
-        conflict:t('Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'),
+        otherTab:t(...otherTab),
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
         collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
         criteria:t('Cannot restore a native filter.','Impossible de restaurer un filtre natif.'),

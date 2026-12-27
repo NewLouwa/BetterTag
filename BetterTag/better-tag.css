@@ -6,7 +6,12 @@
 :is(.bt-size,.bt-library) select.form-control { padding-right:1.1rem }
 .bt-calendar input { color-scheme:dark }
 :is(.bt-size,.bt-library) input::placeholder { color:inherit; opacity:.7 }
-:is(.bt-size,.bt-library,.bt-library-links,.bt-video-tags) :is(a,button):focus-visible { outline:2px solid currentColor; outline-offset:1px }
+/* --ember comes from the Stash Ember theme, whose primary buttons have dark text. */
+:is(.bt-size,.bt-library,.bt-library-links,.bt-video-tags,.btm) :is(a,button):focus-visible { outline:2px solid var(--ember,currentColor); outline-offset:1px }
+:is(.bt-size,.bt-library,.btm) .btn-primary:focus-visible { outline-offset:3px }
+:is(.bt-size,.bt-library,.btm) :is(select,[type=checkbox]):focus-visible { outline:2px solid var(--ember,#fff); outline-offset:1px }
+/* Stash already draws a ring around its text fields; Ember removes it. */
+:is(.bt-size,.bt-library,.btm) .text-input:focus-visible { outline:2px solid var(--ember,transparent); outline-offset:1px }
 .bt-size strong { font-size:.9rem; margin-right:.25rem }
 .bt-head-end { display:flex; gap:.4rem; margin-left:auto }
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }

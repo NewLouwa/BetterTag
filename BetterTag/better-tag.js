@@ -1009,7 +1009,8 @@
     const btn=(label,onClick,props={})=>h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},label);
     // Stored results can hold thousands of ids. Read them once, not on each key press in the edit form.
     const results=R.useMemo(()=>new Map(items.map(({id})=>{
-      const data=read(localStorage,'result.'+id,null),ids=Array.isArray(data?.ids)?data.ids:[];
+      const saved=read(localStorage,'result.'+id,null);
+      const data=Array.isArray(saved?.ids)&&[saved.count,saved.bytes,saved.at].every(Number.isFinite)?saved:null,ids=data?.ids||[];
       const seen=new Set(list('seen.'+id,ids));
       return [id,{data,ids,fresh:ids.filter(n=>!seen.has(n)).length}];
     })),[items,version]);

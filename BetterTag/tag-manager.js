@@ -212,8 +212,24 @@
     }
     function useActions(t,onFinish){
       const [plan,preview]=R.useState(null),[notice,say]=R.useState(''),[working,lock]=R.useState(false);
-      const stop=R.useRef(false),running=R.useRef(false);
+      const stop=R.useRef(false),running=R.useRef(false),failed=R.useRef(false);
+      const opener=R.useRef(),box=R.useRef(),note=R.useRef();
       R.useEffect(()=>()=>{stop.current=true;},[]);
+      // Disabled controls lose the focus. The preview takes it, then the control that opened the preview gets it back.
+      R.useEffect(()=>{
+        if(plan){box.current.focus();return;}
+        if(working)return;
+        const el=opener.current;
+        if(document.activeElement===document.body){
+          if(el?.isConnected&&!el.disabled)el.focus({preventScroll:failed.current});else note.current?.focus();
+        }
+        if(failed.current)note.current?.scrollIntoView({block:'nearest'});
+      },[plan,working]);
+      function remember(){
+        const el=document.activeElement;
+        failed.current=false;
+        if(!el?.closest('.btm-report'))opener.current=el===document.body?null:el;
+      }
       function message(e){return (({
         stale:t('Changed since preview. Reload and review.','Données modifiées. Recharge et vérifie.'),
         unsafe:t('Blocked by links, hierarchy or local saved rules.','Opération bloquée par des liens, la hiérarchie ou des règles enregistrées.'),
@@ -225,12 +241,13 @@
       })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.'))+(e.names?' '+brief(e.names):'');}
       async function run(fn){
         if(running.current)return;
-        running.current=true;stop.current=false;lock(true);say('');
-        try{await fn();}catch(e){say(message(e));}finally{running.current=false;lock(false);}
+        remember();running.current=true;stop.current=false;lock(true);say('');
+        try{await fn();}catch(e){failed.current=true;say(message(e));}finally{running.current=false;lock(false);}
       }
       function propose(kind,changes,total=changes.length,detail='',of){
+        if(!running.current)remember();
         const edits=changes.filter(c=>kind==='merge'||kind==='delete'||!same(c.before,c.after));
-        if(!edits.length){say(t('No changes needed','Aucune modification nécessaire'));preview(null);return;}
+        if(!edits.length){failed.current=true;say(t('No changes needed','Aucune modification nécessaire'));preview(null);return;}
         preview({kind,changes:edits,total,detail,of});
       }
       function restore(op){
@@ -261,15 +278,16 @@
           }catch(e){error=message(e);}
           try{journal(op);}catch(e){error=error||message(e);}
           reset();
+          failed.current=!!error||stop.current;
           say(n+' / '+op.changes.length+' '+t('applied','appliquées')+' '+(stop.current?message(Error('stop')):error));
           // Hierarchy edits also change other tags, and a failure means the list is out of date.
           onFinish(op.kind==='tag'&&!error&&!op.changes.some(c=>c.after.parent_ids)&&rows);
         });
       }
       const report=h('div',{className:'btm-report'},
-        notice&&h('p',{role:'status'},notice),
+        notice&&h('p',{role:'status',ref:note,tabIndex:-1},notice),
         working&&btn(t('Stop after current item','Arrêter après cet élément'),()=>stop.current=true),
-        plan&&panel(h('strong',null,t('Preview','Aperçu')+' · '+plan.changes.length+' / '+plan.total+' · '+plan.kind),
+        plan&&h('div',{className:'btm-box',ref:box,tabIndex:-1,role:'group','aria-label':t('Preview','Aperçu')},h('strong',null,t('Preview','Aperçu')+' · '+plan.changes.length+' / '+plan.total+' · '+plan.kind),
           h('p',null,plan.detail),
           irreversible&&h('p',{className:'text-warning'},t('Permanent. JSON metadata cannot restore IDs, images or links. Back up Stash first.',
             'Définitif. Le JSON ne restaure ni les identifiants, ni les images, ni les liens. Sauvegarde Stash avant de continuer.')),
@@ -287,6 +305,8 @@
       const choice=JSON.stringify([list,mode,from,to,extra]),current=R.useRef();
       current.current=choice;
       R.useEffect(()=>{a.preview(null);},[choice]);
+      const editor=R.useRef();
+      R.useEffect(()=>{editor.current?.querySelector('select')?.focus();},[tags]);
       if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags(true))))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
@@ -301,7 +321,7 @@
         });
         a.propose('scene',changes,rows.length);
       });}
-      return h('section',{className:'btm btm-scenes-editor'},
+      return h('section',{className:'btm btm-scenes-editor',ref:editor},
         tags&&row(h('strong',null,t('Selected scenes','Scènes sélectionnées')+' · '+list.length),
           select(mode,v=>{choose(v);more([]);source('');target('');},[['add',t('Add','Ajouter')],['remove',t('Remove','Retirer')],['replace',t('Replace','Remplacer')]],'Action','btm-action'),
           mode!=='add'&&select(from,source,options(tags,t('Current tag','Tag actuel')),'Source','btm-source'),
@@ -345,6 +365,8 @@
         return ()=>{live=false;};
       },[refresh]);
       R.useEffect(()=>{more(40);},[issue,query,view]);
+      const compared=R.useRef();
+      R.useEffect(()=>{compared.current?.focus();},[comparison]);
       const map=R.useMemo(()=>new Map(tags.map(x=>[x.id,x])),[tags]);
       const graph=R.useMemo(()=>treeFlags(tags),[tags]);
       const pairs=R.useMemo(()=>duplicatePairs(tags),[tags]);
@@ -466,7 +488,7 @@
         if(!comparison)return null;
         const {left,right,union,common,refs:links}=comparison;
         const blocked=left.parents.length||left.children.length||links.length;
-        return panel(h('h5',null,left.name+' → '+right.name),
+        return h('div',{className:'btm-box',ref:compared,tabIndex:-1,role:'group','aria-label':t('Compare','Comparer')},h('h5',null,left.name+' → '+right.name),
           ...[left,right].map(x=>h('p',{key:x.id},x.name+' · '+x.scene_count+' '+t('scenes','scènes')+' · '+x.aliases.join(', '),
             h('br'),counts.map(k=>k+' '+x[k+'_count']).join(' · '),h('br'),
             t('Parents','Parents')+' '+ids(x.parents).map(tagName).join(', ')+' · '+t('Children','Enfants')+' '+ids(x.children).map(tagName).join(', '))),

@@ -161,7 +161,7 @@
       const rows=list.map(t=>[t.id,t.name,t.description,t.aliases.join(' | '),ids(t.parents).join('|'),t.favorite,...counts.map(k=>t[k+'_count'])]);
       download('tags','\uFEFF'+[['id','name','description','aliases','parents','favorite',...counts],...rows].map(r=>r.map(csvCell).join(',')).join('\r\n'),true);
     }
-    const btn=(label,onClick,cls='',disabled=false)=>h('button',{type:'button',className:'btn btn-sm btn-secondary '+cls,onClick,disabled},label);
+    const btn=(label,onClick,cls='',disabled=false,props)=>h('button',{...props,type:'button',className:'btn btn-sm btn-secondary '+cls,onClick,disabled},label);
     const row=(...parts)=>h('div',{className:'btm-row'},...parts);
     const select=(value,fn,options,label,cls='')=>h('select',{className:'form-control form-control-sm btn-secondary '+cls,'aria-label':label,value,onChange:e=>fn(e.target.value)},
       ...options.map(([k,v])=>h('option',{key:k,value:k},v)));
@@ -299,9 +299,10 @@
     }
     function SceneEditor({selected,t}){
       const [tags,load]=R.useState(null),[mode,choose]=R.useState('add'),[from,source]=R.useState(''),[to,target]=R.useState('');
-      const [done,finish]=R.useState(false),[extra,more]=R.useState([]);
+      const [done,finish]=R.useState(false),[added,more]=R.useState([]),[another,next]=R.useState('');
       const a=useActions(t,()=>finish(true));
       const list=sorted([...selected].map(String));
+      const extra=another?[...added,another]:added;
       const choice=JSON.stringify([list,mode,from,to,extra]),current=R.useRef();
       current.current=choice;
       R.useEffect(()=>{a.preview(null);},[choice]);
@@ -323,12 +324,13 @@
       });}
       return h('section',{className:'btm btm-scenes-editor',ref:editor},
         tags&&row(h('strong',null,t('Selected scenes','Scènes sélectionnées')+' · '+list.length),
-          select(mode,v=>{choose(v);more([]);source('');target('');},[['add',t('Add','Ajouter')],['remove',t('Remove','Retirer')],['replace',t('Replace','Remplacer')]],'Action','btm-action'),
+          select(mode,v=>{choose(v);more([]);next('');source('');target('');},[['add',t('Add','Ajouter')],['remove',t('Remove','Retirer')],['replace',t('Replace','Remplacer')]],'Action','btm-action'),
           mode!=='add'&&select(from,source,options(tags,t('Current tag','Tag actuel')),'Source','btm-source'),
           mode!=='remove'&&select(to,target,options(tags,t('New tag','Nouveau tag')),'Destination','btm-target'),
-          mode!=='replace'&&(from||to)&&select('',id=>{if(id)more(unique([...extra,id]));},
-            options(tags.filter(x=>x.id!==(from||to)&&!extra.includes(x.id)),t('+ Another tag','+ Autre tag')),t('Additional tags','Tags supplémentaires'),'btm-extra'),
-          ...extra.map(id=>h('button',{type:'button',key:id,className:'btn btn-secondary btn-sm',onClick:()=>more(extra.filter(x=>x!==id))},tags.find(x=>x.id===id)?.name+' ×')),
+          mode!=='replace'&&(from||to)&&select(another,next,
+            options(tags.filter(x=>x.id!==(from||to)&&!added.includes(x.id)),t('+ Another tag','+ Autre tag')),t('Additional tags','Tags supplémentaires'),'btm-extra'),
+          another&&btn('+',()=>{more(extra);next('');editor.current.querySelector('.btm-extra').focus();},'btm-more',false,{'aria-label':t('Add another tag','Ajouter une autre étiquette')}),
+          ...added.map(id=>h('button',{type:'button',key:id,className:'btn btn-secondary btn-sm',onClick:()=>more(added.filter(x=>x!==id))},tags.find(x=>x.id===id)?.name+' ×')),
           btn(t('Preview','Aperçu'),prepare,'btm-preview',a.working),btn(t('Close','Fermer'),()=>{load(null);a.preview(null);},'',a.working)),
         a.report,done&&btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()));
     }

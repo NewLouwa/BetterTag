@@ -422,10 +422,10 @@
       function tagRow(x,checkbox=false){
         return h('div',{className:'btm-line',key:x.id},
           checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
-          btn(x.favorite?'★':'☆',()=>prepare([x.id],x.favorite?'unfavorite':'favorite'),'btm-star',working),
+          btn(x.favorite?'★':'☆',()=>prepare([x.id],x.favorite?'unfavorite':'favorite'),'btm-star',working,{'aria-label':t('Favorite ','Favori ')+x.name,'aria-pressed':x.favorite}),
           h('a',{className:'btm-name',href:base+'/tags/'+x.id},x.name),
           x.aliases.length>0&&h('small',null,x.aliases.join(' · ')),
-          scenesLink(x),btn(t('Stats','Stats'),()=>showStats(x),'btm-stats',working));
+          scenesLink(x),btn(t('Stats','Stats'),()=>showStats(x),'btm-stats',working,{'aria-label':'Stats '+x.name}));
       }
       function prepare(list,mode,param=value){
         run(async()=>{
@@ -511,7 +511,7 @@
         const blocked=left.parents.length||left.children.length||links.length;
         const labels={scene:t('Scenes','Scènes'),scene_marker:t('Markers','Marqueurs'),image:'Images',gallery:t('Galleries','Galeries'),performer:'Performers',studio:'Studios',group:t('Groups','Groupes')};
         const related=list=>ids(list).map(tagName).join(', ')||'—';
-        return h('div',{className:'btm-box',ref:compared,tabIndex:-1,role:'group','aria-label':t('Compare','Comparer')},h('h5',null,left.name+' → '+right.name),
+        return h('div',{className:'btm-box',ref:compared,tabIndex:-1,role:'group','aria-label':t('Compare','Comparer')},h('h5',{'aria-level':3},left.name+' → '+right.name),
           ...[left,right].map(x=>h('p',{key:x.id},[x.name,...x.aliases].join(' · '),
             h('br'),counts.map(k=>labels[k]+' '+x[k+'_count']).join(' · '),h('br'),
             t('Parents: ','Parents : ')+related(x.parents)+' · '+t('Children: ','Enfants : ')+related(x.children))),
@@ -579,10 +579,12 @@
             style:{paddingLeft:Math.min(level,6)+'rem'},onDragStart:e=>{dragging(x.id);e.dataTransfer.setData('text/plain',x.id);},
             onDragEnd:()=>dragging(''),onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();if(drag)prepare([drag],'parent',x.id);dragging('');}},
             h('input',{type:'checkbox',checked:selection.includes(x.id),'aria-label':x.name,onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
-            x.children.length?btn(collapsed.includes(x.id)?'▸':'▾',()=>fold(collapsed.includes(x.id)?collapsed.filter(id=>id!==x.id):[...collapsed,x.id])):'·',
+            x.children.length?btn(collapsed.includes(x.id)?'▸':'▾',()=>fold(collapsed.includes(x.id)?collapsed.filter(id=>id!==x.id):[...collapsed,x.id]),'',false,
+              {'aria-label':t('Children of ','Enfants de ')+x.name,'aria-expanded':!collapsed.includes(x.id)}):'·',
             h('strong',{className:'btm-name'},x.name),x.parents.length>0&&h('small',null,ids(x.parents).map(tagName).join(', ')),
             (graph.cycle(x)||graph.redundant(x))&&h('span',{className:'text-warning'},graph.cycle(x)?issues.cycle[0]:issues.redundant[0]),
-            scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:await branchCount(x.id)})),'',working))),loadMore(visible));
+            scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:await branchCount(x.id)})),'',working,
+              {'aria-label':t('Count branch ','Compter la branche ')+x.name+(x.id in countMap?' : '+countMap[x.id]:'')}))),loadMore(visible));
       }
       function statistics(){
         const x=map.get(subject);
@@ -596,8 +598,8 @@
             ...[[t('Files by resolution','Fichiers par résolution'),Object.entries(stats.quality)],
               [t('Frequently paired tags','Étiquettes associées'),stats.related],
               [t('Scenes added by month','Ajouts par mois'),Object.entries(stats.months).sort().reverse()]].map(([label,rows])=>
-                h('section',{key:label},h('h5',null,label),...rows.map(([key,n])=>h('div',{key,className:'btm-bar'},
-                  h('span',null,key),h('progress',{value:n,max:Math.max(1,...rows.map(r=>r[1]))}),n))))));
+                h('section',{key:label},h('h5',{'aria-level':3},label),...rows.map(([key,n])=>h('div',{key,className:'btm-bar'},
+                  h('span',null,key),h('progress',{'aria-hidden':true,value:n,max:Math.max(1,...rows.map(r=>r[1]))}),n))))));
       }
       function history(){
         const list=readHistory(),restored=new Set(list.filter(x=>x.of&&x.changes.every(c=>c.applied)).map(x=>x.of));
@@ -617,11 +619,11 @@
             counter(summary?summary.all-summary.empty:'…',t('Tagged scenes','Scènes étiquetées')),
             counter(summary?.empty??'…',t('Without tags','Sans étiquette')),
             counter(summary?.all?((summary.all-summary.empty)*100/summary.all).toLocaleString(fr?'fr':'en',{maximumFractionDigits:1})+' %':'—',t('Coverage','Couverture'))),
-          panel(h('h5',null,t('Review','À vérifier')),row(...['alias','cycle','redundant','odd','orphan'].map(k=>
+          panel(h('h5',{'aria-level':3},t('Review','À vérifier')),row(...['alias','cycle','redundant','odd','orphan'].map(k=>
             h('button',{type:'button',key:k,className:'btn btn-secondary btn-sm',onClick:()=>pickView('clean',k)},issues[k][0]+' · '+tags.filter(issues[k][1]).length)))),
-          h('div',{className:'btm-columns'},panel(h('h5',null,t('Most used','Plus utilisées')),...top.map(x=>tagRow(x))),
-            panel(h('h5',null,t('Recently added','Ajoutées récemment')),...newest.map(x=>tagRow(x)))),
-          panel(h('h5',null,t('Favorites','Favoris')),
+          h('div',{className:'btm-columns'},panel(h('h5',{'aria-level':3},t('Most used','Plus utilisées')),...top.map(x=>tagRow(x))),
+            panel(h('h5',{'aria-level':3},t('Recently added','Ajoutées récemment')),...newest.map(x=>tagRow(x)))),
+          panel(h('h5',{'aria-level':3},t('Favorites','Favoris')),
             !tags.some(x=>x.favorite)&&!items.some(x=>x.star)&&h('small',null,t('Use a star to pin tags or collections here.','Utilise une étoile pour épingler des étiquettes ou des collections ici.')),
             ...tags.filter(x=>x.favorite).slice(0,10).map(x=>tagRow(x)),
             row(...items.filter(x=>x.star).map(x=>h('button',{type:'button',className:'btn btn-sm btn-secondary',key:x.id,
@@ -629,7 +631,7 @@
       }
       return h('section',{className:'btm'},
         row(...Object.entries(names).map(([key,label])=>h('button',{key,type:'button',className:'btn btn-sm btm-'+key+' '+(view===key?'btn-primary':'btn-secondary'),
-          disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
+          'aria-pressed':view===key,disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
           btn(t('Refresh','Actualiser'),()=>{measure(null);compare(null);mark([]);reload(n=>n+1);},'',working||!!plan)),
         error&&h('p',{role:'alert'},tags.length?t('Some counts unavailable. Refresh to retry.','Certains compteurs sont indisponibles. Actualise pour réessayer.'):
           t('Tags could not be loaded. Refresh to retry.','Impossible de charger les étiquettes. Actualise pour réessayer.')),

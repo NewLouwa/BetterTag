@@ -1166,14 +1166,15 @@
       document.addEventListener('visibilitychange',refresh);
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
     },[active,status,minutes,selected]);
-    function snapshot(value) {
+    function ordering(value) {
       const rank=weights(value.ranking);
       const scored=rank&&rank.order!=='native';
-      const date=matches?rule:current?{fixed:JSON.parse(signature)}:null;
+      return {date:matches?rule:current?{fixed:JSON.parse(signature)}:null,sort:scored?'filesize':filter.sortBy,
+        direction:scored?rank.order:filter.sortDirection};
+    }
+    function snapshot(value) {
       const {smart:ignored,...clean}=value;
-      return {draft:clean,date,sort:scored?'filesize':filter.sortBy,
-        direction:scored?rank.order:filter.sortDirection,query:filter.searchTerm||'',
-        native:filter.makeSavedFilter(),flags:{}};
+      return {draft:clean,...ordering(value),query:filter.searchTerm||'',native:filter.makeSavedFilter(),flags:{}};
     }
     function loadCollection(item,exit=false) {
       try {
@@ -1290,10 +1291,7 @@
       try {storageOptions(draft);} catch(e) {warn(e.message);return;}
       const label=name.trim();
       if(!label || list('presets').some(p=>p.name===label)) return warn('name');
-      const date=matches ? rule : current ? {fixed:JSON.parse(signature)} : null;
-      const rank=weights(draft.ranking);
-      const sorted=rank&&rank.order!=='native';
-      keep(saved=>[...saved,{name:label,draft:{...draft,smart:null},date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
+      keep(saved=>[...saved,{name:label,draft:{...draft,smart:null},...ordering(draft)}]);
       rename('');
     }
     function restore(p) {

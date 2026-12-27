@@ -101,7 +101,7 @@
       return visit(x.native);
     }).map(x=>x.name);
   }
-  if(typeof window==='undefined'){module.exports={csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  if(typeof window==='undefined'){module.exports={norm,csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
     french=()=>localStorage.getItem('betterTag.lang')==='fr',directory=()=>getTags(true),
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){

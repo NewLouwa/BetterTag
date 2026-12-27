@@ -212,6 +212,8 @@
         stale:t('Changed since preview. Reload and review.','Données modifiées. Recharge et vérifie.'),
         unsafe:t('Blocked by links, hierarchy or local saved rules.','Opération bloquée par des liens, la hiérarchie ou des règles enregistrées.'),
         invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
+        missing:t('Choose a tag or enter a value first.','Choisis d’abord une étiquette ou une valeur.'),
+        format:t('Include {name} so that each tag gets its own value.','Ajoute {name} pour que chaque étiquette ait sa propre valeur.'),
         quota:t('Local history full. Export your history before continuing.','Historique local plein. Exporte ton historique avant de continuer.'),
         stop:t('Stopped','Arrêt demandé')
       })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.'))+(e.names?' '+brief(e.names):'');}
@@ -276,7 +278,8 @@
       R.useEffect(()=>{a.preview(null);},[list.join(','),mode,from,to,extra]);
       if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(await getTags(true))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
-        if(!list.length||mode!=='add'&&!from||mode!=='remove'&&!to||mode==='replace'&&from===to)throw Error('invalid');
+        if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
+        if(!list.length||mode==='replace'&&from===to)throw Error('invalid');
         const rows=await sceneBatch(list);
         const names=new Map(tags.map(x=>[x.id,x.name]));
         const render=values=>values.map(id=>names.get(id)||id).join(', ')||'—';
@@ -366,7 +369,8 @@
         run(async()=>{
           if(!list.length)throw Error('invalid');
           if(mode==='merge'){
-            if(list.length<2||!list.includes(param))throw Error('invalid');
+            if(list.length<2)throw Error('invalid');
+            if(!list.includes(param))throw Error('missing');
             const destination=await tagById(param),sources=[];
             const links={},all=new Set();
             const blocked=list.filter(id=>id!==param&&(linked(map.get(id))||refs(id).length)).map(tagName);
@@ -384,6 +388,8 @@
               1,all.size+t(' scenes after merging. Destination image and custom fields take priority.',
                 ' scènes après fusion. Image et champs personnalisés de la cible prioritaires.'));
           }
+          if(['parent','detach','rename','alias'].includes(mode)&&!param.trim())throw Error('missing');
+          if(['rename','alias'].includes(mode)&&list.length>1&&!param.includes('{name}'))throw Error('format');
           const changes=[],refused=[],names=new Set(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
           for(const id of list){
             const x=map.get(id);

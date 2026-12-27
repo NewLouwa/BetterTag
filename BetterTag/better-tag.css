@@ -55,6 +55,8 @@
 .bt-line .btn-group { max-width:100% }
 .bt-line .btn-group button:first-child { overflow:hidden; text-overflow:ellipsis }
 .bt-added { position:absolute; left:.5rem; top:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.75rem; pointer-events:none }
+.scene-card:is(:hover,:has(.card-check:checked)) .bt-added { left:2.2rem }
+@media(hover:none),(pointer:coarse) { .scene-card .bt-added { left:2.2rem } }
 @media(max-width:600px) {
  .bt-size { gap:.25rem; padding:.3rem }
  .bt-size input.form-control { width:6rem }

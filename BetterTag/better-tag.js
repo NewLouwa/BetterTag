@@ -981,10 +981,10 @@
     const t=(en,frText)=>fr?frText:en;
     const {filter,setFilter,listSelect}=toolbar;
     const intl=api.libraries.Intl.useIntl();
-    function submit(value,refresh=false,skipPage=false) {
+    function submit(value,refresh=false,skipPage=false,fields=value) {
       let range;
       try {range=storageOptions(value);} catch(e) {warn(e.message);return;}
-      warn(''); set(value);
+      warn(''); set(fields);
       listSelect.onSelectNone();
       if (!skipPage&&range?.tags&&range.tags.order!=='native') {
         const next=filter.setSortBy('filesize');
@@ -993,6 +993,10 @@
       } else if (!skipPage && filter.currentPage!==1) setFilter(filter.changePage(1));
       apply(range?{draft:value,range}:null,refresh);
     }
+    // Change only these values of the active filter. Fields typed elsewhere stay pending.
+    const part=values=>submit({...(active?.draft||empty),...values},false,false,{...draft,...values});
+    // A tag ranking is applied from its own tab only.
+    const submitFields=()=>submit({...draft,ranking:active?.draft.ranking},false,false,draft);
     function sort(direction,field='filesize') {
       const next=filter.setSortBy(field);
       next.sortDirection=direction;
@@ -1140,7 +1144,7 @@
     function leave() {
       const prior=read(sessionStorage,'prior',null);
       if(prior) loadCollection(prior,true);
-      else submit({...draft,smart:null});
+      else part({smart:null});
     }
     function persist(next) {
       const failed=saveLibrary(next,library);
@@ -1251,18 +1255,18 @@
       return h('span',{className:'bt-range',title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
         'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
         field('min','Min'),field('max','Max'),
-        button(t('Apply age','Appliquer l’âge'),()=>submit(draft),true,'bt-apply-age'));
+        button(t('Apply age','Appliquer l’âge'),submitFields,true,'bt-apply-age'));
     }
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
     const chips=[
-      active?.range.logic&&[t('Groups','Groupes'),()=>submit({...active.draft,logic:null})],
-      (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>submit({...active.draft,min:'',max:'',exclusive:false})],
-      active?.draft.storage&&[t('Storage','Stockage'),()=>submit({...active.draft,storage:null})],
-      active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>submit({...active.draft,video:[]})],
-      active?.range.tags&&['Tags',()=>submit({...active.draft,ranking:null})],
+      active?.range.logic&&[t('Groups','Groupes'),()=>part({logic:null})],
+      (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>part({min:'',max:'',exclusive:false})],
+      active?.draft.storage&&[t('Storage','Stockage'),()=>part({storage:null})],
+      active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>part({video:[]})],
+      active?.range.tags&&['Tags',()=>part({ranking:null})],
       current&&[t('Added','Ajout'),()=>added(null)],
       active?.range.age&&[t('Performer age ','Âge ')+(active.range.age.hi==null?'≥ '+active.range.age.lo:
-        active.range.age.lo+' – '+active.range.age.hi),()=>submit({...active.draft,age:null})],
+        active.range.age.lo+' – '+active.range.age.hi),()=>part({age:null})],
       smart&&[collectionName,leave],
       ...filter.criteria.filter(c=>c!==current).map(c=>[c.getLabel(intl),()=>removeCriterion(c),()=>toolbar.showEditFilter(c.criterionOption.type)])
     ].filter(Boolean);
@@ -1287,14 +1291,14 @@
             button(t(en,frText),()=>toolbar.showEditFilter(type),filter.criteriaFor(type).length>0,'bt-criterion-'+type))),
         row(t('Size','Taille'),
           ...[[0,'','500'],[1,'5',''],[1,'10',''],[1,'20','']].map(([unit,min,max])=>
-            button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>submit({...draft,unit,min,max,exclusive:false}),
+            button((min?'≥ ':'≤ ')+(min||max)+' '+labels[unit],()=>part({unit,min,max,exclusive:false}),
               active?.draft.unit===unit&&active.draft.min===min&&active.draft.max===max)),
           h('span',{className:'bt-range',title:t('Sum of indexed video files, inclusive bounds','Somme des fichiers vidéo indexés, bornes incluses')},
             draft.exclusive&&h('span',null,'>'),input('min','Minimum'),input('max','Maximum'),
             h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
               onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
             h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
-            (draft.min||draft.max)&&button(t('Clear','Effacer'),()=>submit({...draft,min:'',max:'',exclusive:false})))),
+            (draft.min||draft.max)&&button(t('Clear','Effacer'),()=>part({min:'',max:'',exclusive:false})))),
         row(t('Added','Ajout'),
           ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
           h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
@@ -1331,7 +1335,7 @@
             button(t('☆ Save','☆ Enregistrer'),savePreset))));
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
-    return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();submit(draft);}},
+    return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button((fold?'▸ ':'▾ ')+'Better Filter',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),

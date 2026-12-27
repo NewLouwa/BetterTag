@@ -581,6 +581,58 @@ let browser,page;
  assert.equal(new URL(page.url()).pathname,'/scenes');
  assert((await ids()).every(id=>assigned.find(x=>x.id===id).tag_ids.includes(a)));
  console.log('PASS player tag opens filtered native scene list');
+ await page.goto(url+'/scenes?perPage=24');await panel.waitFor();
+ await filters();
+ const sized=rows.filter(r=>r.files.length).length,status=panel.locator('.bt-status'),reload=()=>panel.getByText('Actualiser',{exact:true}).click();
+ const settled=n=>status.filter({hasText:new RegExp('(^|\\D)'+n+' scènes')}).waitFor();
+ await panel.locator('select').first().selectOption('0');
+ await panel.getByPlaceholder('Minimum').fill('0,001');await panel.locator('[type=submit]').click();
+ await settled(sized);
+ // Only the plugin's own list query asks for withTags.
+ const intercept=async(change,run)=>{
+   let calls=0;
+   const handler=async route=>{
+     if(!route.request().postData()?.includes('withTags'))return route.fallback();
+     calls++;
+     await change(route,calls);
+   };
+   await page.route('**/graphql',handler);await run();await page.unroute('**/graphql',handler);
+   return calls;
+ };
+ await intercept(route=>route.fulfill({json:{errors:[{message:'simulated'}]}}),async()=>{
+   await reload();await status.filter({hasText:'Échec du chargement'}).waitFor();
+ });
+ await reload();await settled(sized);
+ await page.locator('.scene-card').first().waitFor();
+ // A scene listed twice means that the library moved between two pages.
+ const calls=await intercept(async(route,n)=>{
+   if(n>1)return route.continue();
+   const response=await route.fetch(),json=await response.json(),{scenes}=json.data.findScenes;
+   scenes[1]=scenes[0];
+   await route.fulfill({response,json});
+ },async()=>{
+   // The old count stays on screen until the new load reports progress.
+   const again=page.waitForResponse(async r=>r.request().postData()?.includes('withTags')&&
+     new Set((await r.json()).data.findScenes.scenes.map(x=>x.id)).size===rows.length+1);
+   await reload();await again;await settled(sized);
+ });
+ assert.equal(calls,2);
+ console.log('PASS failed load, refresh and one silent retry when the library changes');
+ const gone=await tag('Vanishing');
+ await gql('mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}',{i:{id:playable.id,tag_ids:[gone]}});
+ await panel.locator('.bt-reset').click();
+ await page.reload();await panel.locator('.bt-open-tags').click();
+ await pick(0,'Vanishing');await role(0,'and');await rank();await settled(1);
+ await panel.locator('.bt-open-collections').click();
+ await title.fill('Lost tag');await collections.locator('.bt-create').click();
+ await collections.getByText('Lost tag',{exact:true}).waitFor();
+ await collections.locator('.bt-leave').click();
+ await gql('mutation($id:ID!){tagDestroy(input:{id:$id})}',{id:gone});
+ await page.reload();
+ await collections.getByText('Lost tag',{exact:true}).click();
+ await status.filter({hasText:'Tag indisponible'}).waitFor();
+ assert.equal(await page.locator('.scene-card').count(),0);
+ console.log('PASS collection on a deleted tag says so and lists nothing');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{

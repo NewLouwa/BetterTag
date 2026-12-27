@@ -173,6 +173,32 @@ module.exports=async function testManager({page,gql,url,wait}){
  assert.equal((await saved()).length,4-lost);assert.equal((await saved())[0].changes.filter(x=>x.done).length,12);
  await page.evaluate(()=>{localStorage.removeItem('pad');localStorage.removeItem('betterTag.operations');});
  console.log('PASS full storage refuses a batch before any edit and asks before dropping old entries');
+ const all=async v=>assert.deepEqual(await texts(),batch.map(()=>v));
+ const accept=async text=>{page.once('dialog',x=>x.accept());await click('.btm-commit');await says(text);await wait(300);};
+ const line=n=>page.locator('.btm-line').nth(n);
+ await manage(letters,'description','One');await accept('12 / 12 applied');
+ await manage(letters,'description','Two');await accept('12 / 12 applied');await all('Two');
+ await click('.btm-history');await line(1).locator('.btm-restore').click();await says(/^Changed again since, nothing to restore: /);await all('Two');
+ edits=0;await page.route('**/graphql',third);await click('.btm-restore');await accept('3 / 12 applied Stopped');await page.unroute('**/graphql',third);
+ await line(1).locator('.btm-restore').click();await says('Preview · 9 / 9');await accept('9 / 9 applied');await all('One');
+ await line(2).getByText('Restored',{exact:true}).waitFor();
+ await gql('mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}',{i:{id:batch[0],description:'Kept'}});
+ await line(3).locator('.btm-restore').click();await says('Preview · 11 / 12');await says('Restore previous values. Skipped, changed since: Batch A');
+ await accept('11 / 11 applied');assert.deepEqual(await texts(),batch.map((_,i)=>i?'Full':'Kept'));
+ console.log('PASS successive edits and interrupted restores can be undone to the end');
+ await manage(['Batch B'],'favorite');await accept('1 / 1 applied');
+ await click('.btm-history');await line(0).getByText('· Favorite').waitFor();
+ for(let i=0;i<2;i++){await line(0).locator('.btm-restore').click();await accept('1 / 1 applied');}
+ assert.equal((await info(batch[1])).favorite,true);
+ await line(1).getByText('Restored',{exact:true}).waitFor();assert.equal(await line(2).locator('.btm-restore').count(),1);
+ const gone=await create('Gone',[c]),stays=await create('Stays',[c]);
+ await store('operations',[{key:'old',kind:'scene',at:1,total:2,changes:[gone,stays].map((id,i)=>({id,label:['Gone','Stays'][i],before:{tag_ids:[c,d]},after:{tag_ids:[c]},stamp:'1',done:'2',applied:true}))}]);
+ await gql('mutation($i:SceneDestroyInput!){sceneDestroy(input:$i)}',{i:{id:gone}});
+ await page.goto(hub);await ready();await click('.btm-history');await click('.btm-restore');
+ await page.locator('.btm-scroll').getByText('Stays · Summer → Summer, Daylight').waitFor();await says(/changed since: Gone$/);
+ await accept('1 / 1 applied');
+ assert.deepEqual((await gql('query($id:ID!){findScene(id:$id){tags{id}}}',{id:stays})).findScene.tags.map(x=>x.id).sort(),[c,d].sort());
+ console.log('PASS a restored restore can be undone and older scene entries show tag names');
  for(const bad of [{a:1},[null],5,'text']){
   for(const key of ['presets','ignored','operations'])await store(key,bad);
   await page.goto(hub);await ready();

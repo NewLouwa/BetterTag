@@ -93,6 +93,15 @@
     return Object.entries(values).map(([k,v])=>k==='favorite'?(v?'★':'☆'):
       (Array.isArray(v)?v.map(x=>k.endsWith('_ids')?'#'+x:x).join(', '):v)||'—').join(' · ');
   }
+  // Ids of the changes that later operations restored, unless that restore was itself restored. The newest operation comes first.
+  function undone(list,op){
+    const newer=list.slice(0,list.findIndex(x=>x.key===op.key)),found=new Set();
+    for(const x of newer)if(x.of&&x.of===op.key){
+      const back=undone(newer,x);
+      for(const c of x.changes)if(c.applied&&!back.has(c.id))found.add(c.id);
+    }
+    return found;
+  }
   // Names of the collections and shortcuts that use a tag.
   function tagRefs(items,id){
     return items.filter(x=>{
@@ -106,7 +115,7 @@
       return visit(x.native);
     }).map(x=>x.name);
   }
-  if(typeof window==='undefined'){module.exports={norm,csvCell,readable,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  if(typeof window==='undefined'){module.exports={norm,csvCell,readable,undone,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
     french=()=>localStorage.getItem('betterTag.lang')==='fr',directory,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
@@ -119,10 +128,10 @@
     const state=t=>({name:t.name,aliases:sorted(t.aliases),parent_ids:ids(t.parents),favorite:t.favorite,description:t.description||''});
     const snapshot=t=>({...state(t),updated_at:t.updated_at,children:ids(t.children),uses:counts.map(k=>t[k+'_count'])});
     const sceneState=s=>({tag_ids:ids(s.tags)});
-    async function getTags(light=false,progress=()=>{}){
+    async function getTags(wanted=fields,progress=()=>{}){
       const rows=[],seen=new Set();
       for(let page=1;;page++){
-        const r=(await request('query BTManage($filter:FindFilterType!){findTags(filter:$filter){count tags{'+(light?'id name aliases':fields)+'}}}',
+        const r=(await request('query BTManage($filter:FindFilterType!){findTags(filter:$filter){count tags{'+wanted+'}}}',
           {filter:{page,per_page:500,sort:'id',direction:'ASC'}})).findTags;
         if(!r.tags.length&&rows.length<r.count)throw Error('stale');
         for(const tag of r.tags){if(seen.has(tag.id))throw Error('stale');seen.add(tag.id);rows.push(tag);}
@@ -157,6 +166,16 @@
       }
       return all;
     }
+    // Current scenes by id. Stash refuses a whole batch when one scene is gone, so those batches are read one by one.
+    async function scenesNow(list){
+      const all=[];
+      for(let i=0;i<list.length;i+=100){
+        const part=list.slice(i,i+100);
+        try{all.push(...await sceneBatch(part));}
+        catch{for(const id of part)all.push((await request('query BTScene($id:ID!){findScene(id:$id){'+sceneFields+'}}',{id})).findScene);}
+      }
+      return all.filter(Boolean);
+    }
     const refs=id=>tagRefs([...stored('collections'),...stored('presets')],id);
     function download(name,data,csv=false){
       const url=URL.createObjectURL(new Blob([csv?data:JSON.stringify(data,null,2)],{type:csv?'text/csv;charset=utf-8':'application/json'}));
@@ -178,6 +197,7 @@
     const brief=names=>names.slice(0,5).join(', ')+(names.length>5?' +'+(names.length-5):'');
     const unsafe=names=>Object.assign(Error('unsafe'),{names});
     const side=(text,data)=>text??readable(data);
+    const listed=(values,name)=>{const v=values.tag_ids||values.parent_ids;return v&&(v.map(name).join(', ')||'—');};
     const kindName=(t,kind)=>({tag:t('Tags','Étiquettes'),scene:t('Scenes','Scènes'),merge:t('Merge','Fusion'),delete:t('Deletion','Suppression')})[kind]||kind;
     const change=(item,before,after)=>({id:item.id,label:item.name||item.title||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
@@ -250,6 +270,7 @@
         invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
         missing:t('Choose a tag or enter a value first.','Choisis d’abord une étiquette ou une valeur.'),
         format:t('Include {name} so that each tag gets its own value.','Ajoute {name} pour que chaque étiquette ait sa propre valeur.'),
+        edited:t('Changed again since, nothing to restore:','Modifiées depuis, rien à restaurer :'),
         quota:t('Browser storage is full, history cannot be saved. Select fewer tags or free some space.','Stockage du navigateur plein, l’historique ne peut pas être enregistré. Sélectionne moins d’étiquettes ou libère de la place.'),
         stop:t('Stopped','Arrêt demandé')
       })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.'))+(e.names?' '+brief(e.names):'');}
@@ -264,11 +285,21 @@
         if(!edits.length){failed.current=true;say(t('No changes needed','Aucune modification nécessaire'));preview(null);return;}
         preview({kind,changes:edits,total,detail,of});
       }
-      function restore(op){
-        const changes=op.changes.filter(x=>x.done).map(c=>({...c,before:c.after,after:c.before,from:c.to,to:c.from,
-          summary:null,stamp:c.done,done:null,applied:false}));
-        propose(op.kind,changes,changes.length,t('Restore previous values','Restaurer les valeurs précédentes'),op.key);
-      }
+      // Compares the edited values, not the dates: undoing a later edit also changes the date.
+      function restore(op,name){run(async()=>{
+        const scene=op.kind==='scene',back=undone(readHistory(),op),rows=op.changes.filter(c=>c.done&&!back.has(c.id));
+        const now=new Map((scene?await scenesNow(rows.map(c=>c.id)):await getTags(basic)).map(x=>[x.id,x]));
+        const changes=[],skipped=[];
+        for(const c of rows){
+          const item=now.get(c.id);
+          if(!item||!same(pick(scene?sceneState(item):state(item),Object.keys(c.after)),c.after)){skipped.push(c.label);continue;}
+          changes.push({...c,before:c.after,after:c.before,from:c.to??listed(c.after,name),to:c.from??listed(c.before,name),
+            summary:null,stamp:item.updated_at,done:null,applied:false});
+        }
+        if(!changes.length)throw Object.assign(Error('edited'),{names:skipped});
+        propose(op.kind,changes,rows.length,t('Restore previous values','Restaurer les valeurs précédentes')+
+          (skipped.length?t('. Skipped, changed since: ','. Ignorées, modifiées depuis : ')+brief(skipped):''),op.key);
+      });}
       const irreversible=['delete','merge'].includes(plan?.kind);
       function commit(){
         if(!plan||running.current)return;
@@ -331,7 +362,7 @@
       R.useEffect(()=>{a.preview(null);},[choice]);
       const editor=R.useRef();
       R.useEffect(()=>{editor.current?.querySelector('select')?.focus();},[tags]);
-      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags(true))))),'btm-scenes'),a.report);
+      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags('id name aliases'))))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
         if(!list.length||mode==='replace'&&from===to)throw Error('invalid');
@@ -382,7 +413,7 @@
       R.useEffect(()=>{
         let live=true;fail(false);tick(t('Loading…','Chargement…'));
         (async()=>{
-          const result=await getTags(false,(n,total)=>{if(live)tick(n+' / '+total);return live;});
+          const result=await getTags(fields,(n,total)=>{if(live)tick(n+' / '+total);return live;});
           if(!live)return;
           setTags(result);tick('');
           const d=await request('query BTOverview{all:findScenes(filter:{per_page:1}){count} empty:findScenes(filter:{per_page:1},scene_filter:{is_missing:"tags"}){count}}');
@@ -496,8 +527,7 @@
             }else if(mode==='description')patch={description:v};
             else throw Error('invalid');
             const old=pick(before,Object.keys(patch));
-            const parents=o=>o.parent_ids?.map(tagName).join(', ')||(o.parent_ids?'—':undefined);
-            changes.push({...change(x,old,patch),from:parents(old),to:parents(patch)});
+            changes.push({...change(x,old,patch),from:listed(old,tagName),to:listed(patch,tagName)});
           }
           if(refused.length&&!changes.length)throw unsafe(refused);
           propose(mode==='delete'?'delete':'tag',changes,list.length,refused.length?
@@ -618,13 +648,20 @@
                   h('span',null,key),h('progress',{'aria-hidden':true,value:n,max:Math.max(1,...rows.map(r=>r[1]))}),n))))));
       }
       function history(){
-        const list=readHistory(),restored=new Set(list.filter(x=>x.of&&x.changes.every(c=>c.applied)).map(x=>x.of));
+        const list=readHistory();
         return panel(row(h('strong',null,t('Last 20 operations on this browser','20 dernières opérations sur ce navigateur')),btn('JSON',()=>download('history',list))),
-          empty(t('No operation yet','Aucune opération pour le moment'),list),...list.map(op=>h('div',{className:'btm-line',key:op.key},h('span',null,new Date(op.at).toLocaleString(fr?'fr':'en')+' · '+kindName(t,op.kind)+' · '+
-            op.changes.filter(x=>x.applied).length+' / '+op.changes.length),
-            btn('JSON',()=>download('backup-'+op.at,op)),
-            restored.has(op.key)?h('small',null,t('Restored','Restaurée')):op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
-            h('small',null,t('No automatic restore','Sans restauration automatique')))));
+          empty(t('No operation yet','Aucune opération pour le moment'),list),...list.map(op=>{
+            const back=undone(list,op),done=op.changes.filter(c=>c.done),date=new Date(op.at).toLocaleString(fr?'fr':'en');
+            // Merges and deletions carry a long warning instead of the name of the edit.
+            const detail=['tag','scene'].includes(op.kind)&&typeof op.detail==='string'&&op.detail;
+            const restorable=done.some(c=>!back.has(c.id));
+            return h('div',{className:'btm-line',key:op.key},h('span',null,date+' · '+kindName(t,op.kind)+' · '+
+              op.changes.filter(x=>x.applied).length+' / '+op.changes.length+(detail?' · '+detail:'')),
+              btn('JSON',()=>download('backup-'+op.at,op),'',false,{'aria-label':'JSON '+date}),
+              restorable?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op,tagName),'btm-restore',working,
+                {'aria-label':t('Review restore ','Préparer la restauration ')+date}):
+              h('small',null,done.length?t('Restored','Restaurée'):t('No automatic restore','Sans restauration automatique')));
+          }));
       }
       function dashboard(){
         const newest=[...tags].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,6);

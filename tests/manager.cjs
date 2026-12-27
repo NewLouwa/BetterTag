@@ -92,3 +92,17 @@ test('edited values read as text, not as stored data',()=>{
  assert.equal(readable({tag_ids:['12','7']}),'#12, #7');
  for(const none of [{aliases:[]},{description:''},{parent_ids:[]}])assert.equal(readable(none),'—');
 });
+test('a restore counts per change and only while it is not itself restored',()=>{
+ const op=(key,of,...ids)=>({key,of,changes:ids.map(id=>({id,applied:true}))});
+ const undone=(list,key)=>[...manager.undone(list,list.find(x=>x.key===key))].sort();
+ const first=op('a',undefined,'1','2','3'),half=op('b','a','1','2'),rest=op('c','a','3');
+ half.changes[1].applied=false;
+ assert.deepEqual(undone([first],'a'),[]);
+ assert.deepEqual(undone([half,first],'a'),['1']);
+ assert.deepEqual(undone([op('d','a','2'),rest,half,first],'a'),['1','2','3']);
+ assert.deepEqual(undone([op('e','b','1'),half,first],'a'),[]);
+ assert.deepEqual(undone([op('e','b','1'),half,first],'b'),['1']);
+ assert.deepEqual(undone([op('f','e','1'),op('e','b','1'),half,first],'a'),['1']);
+ assert.deepEqual(undone([op('x','x','1'),first],'x'),[]);
+ assert.deepEqual(undone([{changes:[]},first,{changes:[{id:'1',applied:true}]}],'a'),[]);
+});

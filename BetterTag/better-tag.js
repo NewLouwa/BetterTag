@@ -1461,7 +1461,7 @@
               'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>{
                 if(window.confirm(t('Delete this shortcut? ','Supprimer ce raccourci ? ')+p.name)) keep(saved=>saved.filter(x=>x.name!==p.name));
               }},'×'))),
-          h('div',{className:'bt-save'},
+          h('div',{key:'save',className:'bt-save'},
             h('input',{className:'text-input form-control form-control-sm',value:name,maxLength:40,
               placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),...invalid('name'),
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),

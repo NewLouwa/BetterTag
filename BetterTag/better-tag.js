@@ -174,13 +174,13 @@
     if(root==null)return null;
     const refs=new Set();
     let nodes=0;
-    function build(node,key,depth,enabled=true){
+    function build(node,depth,enabled=true){
       if(!node||typeof node!=='object'||++nodes>80||depth>6||
           (node.off!=null&&typeof node.off!=='boolean'))throw Error('logic');
       const live=enabled&&!node.off;
       if(Array.isArray(node.children)){
         if(depth===6||!Object.hasOwn(operators,node.op))throw Error('logic');
-        const tests=node.children.map((n,i)=>build(n,key+'.'+i,depth+1,live)).filter(Boolean);
+        const tests=node.children.map(n=>build(n,depth+1,live)).filter(Boolean);
         if(!tests.length)return null;
         if(node.op==='and'){
           const positive=new Set(),negative=new Set();
@@ -200,17 +200,7 @@
           if((lo!=null&&hi!=null&&lo>hi)||[...positive].some(k=>negative.has(k))||
             ['yes','no'].every(value=>positive.has(JSON.stringify(['watched',value,null]))))throw Error('conflict');
         }
-        return (r,counts)=>{
-          let hits=0;
-          for(const test of tests){
-            const ok=test(r,counts);
-            if(ok)hits++;
-            if(!counts&&(node.op==='and'?!ok:ok))break;
-          }
-          const pass=node.op==='and'?hits===tests.length:node.op==='or'?hits>0:hits===0;
-          if(counts)counts[key]=(counts[key]||0)+Number(pass);
-          return pass;
-        };
+        return r=>node.op==='and'?tests.every(test=>test(r)):tests.some(test=>test(r))===(node.op==='or');
       }
       const {field,value}=node;
       if(!depth||node.op!=null||node.children!=null||!Object.hasOwn(logicFields,field)||typeof value!=='string'||value.length>160)throw Error('logic');
@@ -235,7 +225,7 @@
       if(!['min','max','eq'].includes(cmp))throw Error('logic');
       return bounds({unit:1,min:cmp==='max'?'':value,max:cmp==='min'?'':value});
     }
-    const match=build(root,'g',0);
+    const match=build(root,0);
     return match?{match,refs}:null;
   }
   // Partial Stash dates (YYYY or YYYY-MM) start on the first day, as in Stash.
@@ -350,7 +340,7 @@
     return {count:rows.length,total,average:known?sceneSum/known:null,unknown:rows.length-known,
       unseen,unseenBytes,saving,eligible,missing,target,studios:rank(studios),people:rank(people)};
   }
-  function select(rows,{lo,hi,options,tags,smart,video,logic,age},filter,catalog=[],tracks=null,counts=null) {
+  function select(rows,{lo,hi,options,tags,smart,video,logic,age},filter,catalog=[],tracks=null) {
     if(logic?.refs.size){
       const ids=new Set(catalog.map(t=>t.id));
       for(const id of logic.refs)if(!ids.has(id))throw Error('missingTag');
@@ -368,7 +358,7 @@
       }
       return ((lo==null&&hi==null&&(options||tags||smart||video||logic||age))||
       (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options))&&
-        (!logic||logic.match(r,counts));
+        (!logic||logic.match(r));
     });
     if (filter.sort==='filesize') {
       const sign=filter.direction==='DESC' ? -1 : 1;

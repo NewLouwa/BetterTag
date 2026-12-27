@@ -10,14 +10,11 @@ test('groups count whole native results, before pagination, including nested exc
     dimensions:[{width:1920},{video_codec:'hevc'}],unseen:i%2===0,tagIds:i%5?[]:['3']}));
   const query=group('and',rule('size','5'),group('or',rule('width','3840'),rule('video_codec','h265')),
     group('except',group('or',rule('tag','3'),rule('watched','yes'))));
-  const options=tree(JSON.parse(JSON.stringify(query))),counts={};
-  const page=select(rows,options,{page:2,per_page:24},[{id:'3'}],null,counts);
+  const options=tree(JSON.parse(JSON.stringify(query)));
+  const page=select(rows,options,{page:2,per_page:24},[{id:'3'}]);
   const expected=rows.filter((_,i)=>i>=5&&i%2===0&&i%5);
   assert.deepEqual(page.ids,expected.slice(24,48).map(x=>+x.id));
   assert.equal(page.count,expected.length);
-  assert.equal(counts.g,page.count);
-  assert.equal(counts['g.1'],1100);
-  assert.equal(counts['g.2.0'],660);
   assert.throws(()=>select(rows,options,{}),/missingTag/);
 });
 test('paused and empty groups are neutral, studio and performer names use exact case-insensitive matches',()=>{

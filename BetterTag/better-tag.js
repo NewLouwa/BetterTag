@@ -1357,7 +1357,7 @@
           unranked,
           updated&&h('small',{role:'status'},t('Collection updated','Collection mise à jour'))),
         h('small',null,t('Includes Stash search, native criteria, Better Filter filters and the checked options. Changes require saving.',
-          'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistrer pour conserver les modifications.')),
+          'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistre pour conserver les modifications.')),
         smart&&h('div',{className:'bt-row'},
           button(t('Exit collection','Quitter la collection'),leave,undefined,'bt-leave'),
           h('small',null,selected?t('Refresh paused during selection','Actualisation suspendue pendant la sélection'):
@@ -1541,13 +1541,13 @@
         duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),
         percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
         zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),
-        target:t('Choose a target bitrate above zero.','Choisir un débit cible supérieur à zéro.'),
+        target:t('Choose a target bitrate above zero.','Choisis un débit cible supérieur à zéro.'),
         age:t('Use whole ages from 18.','Utilise un âge entier à partir de 18.'),
         range:t('Minimum exceeds maximum.','Le minimum dépasse le maximum.'),
-        dates:t('Choose a valid start and end date.','Vérifier les deux dates et leur ordre.'),
+        dates:t('Choose a valid start and end date.','Choisis une date de début et une date de fin valides.'),
         storage:t('Browser storage unavailable.','Stockage du navigateur indisponible.'),
-        name:t('Choose a new shortcut name.','Choisir un nom de raccourci unique.')
-      })[error]||t('Use a positive number or zero.','Saisir un nombre positif ou zéro.')),
+        name:t('Choose a new shortcut name.','Choisis un nom de raccourci unique.')
+      })[error]||t('Use a positive number or zero.','Saisis un nombre positif ou zéro.')),
       !fold&&bpNeeded&&partial&&h('small',{className:'bt-index'},t('BetterPlayer index missing or incomplete. Only known matches are shown.',
         'Index BetterPlayer absent ou incomplet. Seules les correspondances connues sont affichées.')),
       !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),

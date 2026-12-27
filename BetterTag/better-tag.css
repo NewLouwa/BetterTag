@@ -68,6 +68,7 @@
 .bt-file { position:absolute; left:.5rem; bottom:.5rem; padding:.1rem .35rem; border-radius:.22rem; background:rgba(12,20,28,.82); color:white; font-size:.78rem; pointer-events:none }
 .bt-library { padding-block:2rem; overflow-wrap:anywhere }
 .bt-library .bt-row,.bt-chips { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center }
+.bt-library [role=alert] { color:var(--warning,#ffc107) }
 .bt-library select.form-control { width:auto; max-width:100% }
 .bt-grid { display:grid; gap:1rem; margin-top:1rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr)) }
 .bt-grid article { border:1px solid rgba(140,155,168,.4); border-radius:.65rem; overflow:hidden; background:rgba(140,155,168,.07) }
@@ -126,5 +127,6 @@
 .btm-scroll { max-height:16rem; overflow:auto }
 .btm-bar { display:grid; grid-template-columns:minmax(5rem,1fr) 2fr 3rem; align-items:center; gap:.55rem }
 .btm-bar progress { width:100% }
+.btm-report { scroll-margin-block:5rem }
 .btm-report:not(:empty) { border-left:3px solid var(--primary,#137bb0); padding-left:.75rem }
 .btm .btm-commit { background:var(--primary,#137bb0) }

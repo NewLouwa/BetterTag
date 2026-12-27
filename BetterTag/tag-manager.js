@@ -181,10 +181,17 @@
     const kindName=(t,kind)=>({tag:t('Tags','Étiquettes'),scene:t('Scenes','Scènes'),merge:t('Merge','Fusion'),delete:t('Deletion','Suppression')})[kind]||kind;
     const change=(item,before,after)=>({id:item.id,label:item.name||item.title||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
+    // Drops the oldest entries when the storage is full and tells how many.
     function journal(op){
-      const prior=readHistory().filter(x=>x.key!==op.key);
-      for(let n=Math.min(20,prior.length+1);n>0;n--)if(write(localStorage,'operations',[op,...prior].slice(0,n)))return;
+      const prior=readHistory().filter(x=>x.key!==op.key),most=Math.min(20,prior.length+1);
+      for(let n=most;n>0;n--)if(write(localStorage,'operations',[op,...prior].slice(0,n)))return most-n;
       throw Error('quota');
+    }
+    // Entries grow while an operation runs. Tries the final size, then puts the history back.
+    function room(op){
+      const key='betterTag.operations',old=localStorage.getItem(key);
+      try{return journal({...op,changes:op.changes.map(c=>({...c,applied:true,done:'0'.repeat(35)}))});}
+      finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);}
     }
     async function applyOne(kind,c){
       const scene=kind==='scene';
@@ -265,15 +272,23 @@
       const irreversible=['delete','merge'].includes(plan?.kind);
       function commit(){
         if(!plan||running.current)return;
-        if(!confirm(irreversible?t('Permanent operation. Have you backed up Stash? Continue?','Opération définitive. As-tu sauvegardé Stash ? Continuer ?'):
-          t('Apply these changes to Stash?','Appliquer ces modifications à Stash ?')))return;
+        const op={...plan,key:Date.now()+'-'+Math.random(),at:Date.now(),changes:plan.changes.map(c=>({...c}))};
+        let lost;
+        try{lost=room(op);}catch(e){return run(()=>{throw e;});}
+        if(!confirm((!lost?'':(lost===1?t('Browser storage is full: the oldest history entry will be removed.','Stockage du navigateur plein : la plus ancienne entrée de l’historique sera supprimée.'):
+          t('Browser storage is full: the '+lost+' oldest history entries will be removed.','Stockage du navigateur plein : les '+lost+' plus anciennes entrées de l’historique seront supprimées.'))+
+          t(' Cancel to export the history first.',' Annule pour exporter d’abord l’historique.')+'\n\n')+
+          (irreversible?t('Permanent operation. Have you backed up Stash? Continue?','Opération définitive. As-tu sauvegardé Stash ? Continuer ?'):
+          t('Apply these changes to Stash?','Appliquer ces modifications à Stash ?'))))return;
         run(async()=>{
-          const op={...plan,key:Date.now()+'-'+Math.random(),at:Date.now(),changes:plan.changes.map(c=>({...c}))};
           journal(op);
           if(irreversible)download('backup-'+op.at,op);
           preview(null);
           let n=0,error='';
           const rows=[];
+          // Leaving the page keeps the undo data of the edits since the last regular save.
+          const keep=()=>{try{journal(op);}catch{}},leaving=['pagehide','visibilitychange'];
+          leaving.forEach(x=>window.addEventListener(x,keep));
           try{
             for(const c of op.changes){
               if(stop.current)break;
@@ -284,6 +299,7 @@
             }
           }catch(e){error=message(e);}
           try{journal(op);}catch(e){error=error||message(e);}
+          leaving.forEach(x=>window.removeEventListener(x,keep));
           reset();
           failed.current=!!error||stop.current;
           say(n+' / '+op.changes.length+' '+t('applied','appliquées')+' '+(stop.current?message(Error('stop')):error));

@@ -139,6 +139,40 @@ module.exports=async function testManager({page,gql,url,wait}){
  await click('.btm-history');await page.locator('.btm-line').first().getByText('3 / 12').waitFor();
  await click('.btm-restore');page.once('dialog',x=>x.accept());await click('.btm-commit');await says('3 / 3 applied');
  console.log('PASS Stop keeps the remaining tags and history can restore the others');
+ const letters=batch.map((_,i)=>'Batch '+String.fromCharCode(65+i));
+ const texts=async()=>(await gql('{findTags(filter:{per_page:-1}){tags{id description}}}')).findTags.tags.filter(x=>batch.includes(x.id)).map(x=>x.description||'');
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage['betterTag.operations']||'[]'));
+ // Leaves room for the given number of characters, counting what the history already takes.
+ const fill=room=>page.evaluate(room=>{
+  localStorage.removeItem('pad');let low=0,high=6e6;
+  while(low<high){const n=Math.ceil((low+high)/2);try{localStorage.setItem('pad','x'.repeat(n));low=n;}catch{high=n-1;}}
+  localStorage.setItem('pad','x'.repeat(Math.max(0,low-room)));
+ },room);
+ edits=0;const cut=async r=>{if(r.request().postData()?.includes('BTEdit')&&++edits===6)return;await r.continue().catch(()=>{});};
+ await manage(letters.slice(0,8),'description','Left');await page.route('**/graphql',cut);
+ page.once('dialog',x=>x.accept());await click('.btm-commit');await says('5 / 8');
+ while(edits<6)await wait(30);
+ await page.goto(hub);await ready();await page.unroute('**/graphql',cut);await click('.btm-history');
+ await page.locator('.btm-line').first().getByText('5 / 8').waitFor();
+ await click('.btm-restore');page.once('dialog',x=>x.accept());await click('.btm-commit');await says('5 / 5 applied');
+ assert(!(await texts()).includes('Left'));
+ console.log('PASS leaving the page during a batch keeps its undo data');
+ await manage(letters,'description','Full');await store('operations',[]);
+ page.once('dialog',x=>x.dismiss());await click('.btm-commit');assert.equal((await saved()).length,0);
+ await fill(1500);await click('.btm-commit');await says(/^Browser storage is full/);
+ assert(!(await texts()).includes('Full'));assert.equal((await saved()).length,0);await click('.btm-cancel');
+ await page.evaluate(()=>localStorage.removeItem('pad'));
+ const old=n=>({key:'k'+n,kind:'delete',at:n,changes:[{id:'1',label:'x'.repeat(1500),before:{},after:{},applied:true}]});
+ await store('operations',[old(3),old(2),old(1)]);await fill(100);
+ await click('.btm-preview');let asked='';
+ page.once('dialog',x=>{asked=x.message();return x.dismiss();});await click('.btm-commit');
+ assert.match(asked,/^Browser storage is full: the \d oldest history entries will be removed\./);
+ assert.deepEqual((await saved()).map(x=>x.key),['k3','k2','k1']);
+ const lost=Number(asked.match(/\d/));
+ page.once('dialog',x=>x.accept());await click('.btm-commit');await says('12 / 12 applied');
+ assert.equal((await saved()).length,4-lost);assert.equal((await saved())[0].changes.filter(x=>x.done).length,12);
+ await page.evaluate(()=>{localStorage.removeItem('pad');localStorage.removeItem('betterTag.operations');});
+ console.log('PASS full storage refuses a batch before any edit and asks before dropping old entries');
  for(const bad of [{a:1},[null],5,'text']){
   for(const key of ['presets','ignored','operations'])await store(key,bad);
   await page.goto(hub);await ready();

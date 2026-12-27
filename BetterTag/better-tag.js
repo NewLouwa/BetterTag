@@ -844,7 +844,7 @@
     const [folder,filter]=R.useState('');
     const [error,warn]=R.useState('');
     const [editing,edit]=R.useState(null);
-    const [,update]=R.useReducer(n=>n+1,0);
+    const [version,update]=R.useReducer(n=>n+1,0);
     const drag=R.useRef(null);
     const file=R.useRef(null);
     function save(next) {
@@ -888,10 +888,14 @@
       }catch{warn(t('Invalid collection file','Fichier de collections invalide'));}
     }
     const btn=(label,onClick,props={})=>h('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},label);
+    // Stored results can hold thousands of ids. Read them once, not on each key press in the edit form.
+    const results=R.useMemo(()=>new Map(items.map(({id})=>{
+      const data=read(localStorage,'result.'+id,null),ids=Array.isArray(data?.ids)?data.ids:[];
+      const seen=new Set(list('seen.'+id,ids));
+      return [id,{data,ids,fresh:ids.filter(n=>!seen.has(n)).length}];
+    })),[items,version]);
     function card(x){
-      const key='result.'+x.id, data=read(localStorage,key,null),ids=Array.isArray(data?.ids)?data.ids:[];
-      const seen=new Set(list('seen.'+x.id,ids));
-      const fresh=ids.filter(id=>!seen.has(id)).length;
+      const {data,ids,fresh}=results.get(x.id);
       const cover=ids.includes(x.cover)?x.cover:ids[0];
       const index=items.indexOf(x);
       const title=t('Open','Ouvrir');

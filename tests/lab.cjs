@@ -1,7 +1,16 @@
-const fs=require('fs'),p=require('path'),cp=require('child_process'),{chromium}=require('playwright-core'),assert=require('node:assert/strict');
+const fs=require('fs'),p=require('path'),cp=require('child_process'),assert=require('node:assert/strict');
+const {chromium}=(()=>{try{return require('playwright-core');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;return require('playwright');}})();
+// Windows uses the npm packages and Edge. Elsewhere ffmpeg and ffprobe come from PATH, with Playwright's Chromium.
+const win=process.platform==='win32';
+function tool(name){
+ const found=process.env[name.toUpperCase()+'_EXE']||(win?require.resolve('@'+name+'-installer/win32-x64/'+name+'.exe'):
+  process.env.PATH.split(p.delimiter).map(d=>p.join(d,name)).find(f=>fs.existsSync(f)));
+ if(!found)throw Error('Install '+name+' or set '+name.toUpperCase()+'_EXE');
+ return found;
+}
+const ffmpeg_path=tool('ffmpeg'),ffprobe_path=tool('ffprobe'),launch={channel:process.env.BT_CHANNEL||(win?'msedge':undefined),headless:true};
 const root=fs.mkdtempSync(p.resolve('lab-')), dir=n=>p.join(root,n);
 console.log(root);
-const ffmpeg_path=require.resolve('@ffmpeg-installer/win32-x64/ffmpeg.exe'),ffprobe_path=require.resolve('@ffprobe-installer/win32-x64/ffprobe.exe');
 const config={ffmpeg_path,ffprobe_path,stash:[{path:dir('media')}],database:dir('test.sqlite'),plugins_path:dir('plugins'),plugins:{},host:'127.0.0.1'};
 for(const k of ['generated','cache','metadata','blobs_path','downloads','backup_directory_path'])fs.mkdirSync(config[k]=dir(k));
 fs.mkdirSync(dir('media'));
@@ -33,7 +42,7 @@ let browser,page;
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
  if(process.env.BT_MANAGER_ONLY==='1'){
-   browser=await chromium.launch({channel:'msedge',headless:true});
+   browser=await chromium.launch(launch);
    page=await browser.newPage({viewport:{width:1450,height:900}});
    return await require('./manage.cjs')({page,gql,url,wait});
  }
@@ -66,7 +75,7 @@ let browser,page;
  const db=new (require('node:sqlite').DatabaseSync)(dir('test.sqlite'));
  db.exec("UPDATE scenes SET created_at=CASE WHEN id%2=0 THEN '2020-01-01T00:00:00Z' ELSE created_at END, updated_at=CASE WHEN id%2=0 THEN '2030-01-01T00:00:00Z' ELSE updated_at END");
  db.close();
- browser=await chromium.launch({channel:'msedge',headless:true});
+ browser=await chromium.launch(launch);
  page=await browser.newPage({viewport:{width:1450,height:900}});
  // Exercise BetterPlayer's real UI hook with a synthetic MKV index.
  if(coexist) await page.route('**/graphql',async route=>{

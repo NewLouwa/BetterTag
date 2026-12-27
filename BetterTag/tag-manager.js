@@ -102,10 +102,11 @@
     }).map(x=>x.name);
   }
   if(typeof window==='undefined'){module.exports={csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
-  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,directory=()=>getTags(true),
+  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
+    french=()=>localStorage.getItem('betterTag.lang')==='fr',directory=()=>getTags(true),
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
-    const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
-    const fields=base+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
+    const basic='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
+    const fields=basic+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
     const sceneFields='id tags{id} updated_at';
     const metadata=' sort_name ignore_auto_tag stash_ids{endpoint stash_id} custom_fields';
     const byName=rows=>[...rows].sort((a,b)=>a.name.localeCompare(b.name));
@@ -204,7 +205,7 @@
       }
       const input={id:c.id,...c.after};
       const updated=scene?(await request('mutation BTScene($input:SceneUpdateInput!){sceneUpdate(input:$input){'+sceneFields+'}}',{input})).sceneUpdate:
-        (await request('mutation BTEdit($input:TagUpdateInput!){tagUpdate(input:$input){'+base+'}}',{input})).tagUpdate;
+        (await request('mutation BTEdit($input:TagUpdateInput!){tagUpdate(input:$input){'+basic+'}}',{input})).tagUpdate;
       if(!updated||!same(pick(scene?sceneState(updated):state(updated),Object.keys(c.after)),c.after))throw Error('stale');
       c.done=updated.updated_at;
       return updated;
@@ -329,7 +330,7 @@
         setTags(old=>byName(old.map(x=>({...x,...edited.get(x.id)}))));
       });
       const {run,propose,report,working,plan}=actions;
-      const fr=localStorage.getItem('betterTag.lang')==='fr';
+      const fr=french();
       const names={overview:t('Overview','Vue d’ensemble'),tags:t('Tags','Étiquettes'),clean:t('Cleanup','Nettoyage'),
         duplicates:t('Duplicates','Doublons'),tree:t('Hierarchy','Hiérarchie'),stats:t('Statistics','Statistiques'),history:t('History','Historique')};
       R.useEffect(()=>{
@@ -374,12 +375,12 @@
       }
       const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',
         onClick:e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){write(sessionStorage,'size',null);write(sessionStorage,'period',null);}},
-        href:window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
+        href:base+window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
       function tagRow(x,checkbox=false){
         return h('div',{className:'btm-line',key:x.id},
           checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
           btn(x.favorite?'★':'☆',()=>prepare([x.id],x.favorite?'unfavorite':'favorite'),'btm-star',working),
-          h('a',{className:'btm-name',href:'/tags/'+x.id},x.name),
+          h('a',{className:'btm-name',href:base+'/tags/'+x.id},x.name),
           x.aliases.length>0&&h('small',null,x.aliases.join(' · ')),
           scenesLink(x),btn(t('Stats','Stats'),()=>showStats(x),'btm-stats',working));
       }
@@ -494,7 +495,7 @@
               ['alias','rename','description'].includes(action)&&textBox(value,enter,action==='description'?'Description':t('Value or prefix {name}','Valeur ou préfixe {name}'),'btm-param'),
             btn(t('Preview','Aperçu'),()=>prepare(selection,action),'btm-preview',!selection.length||working),
             chosen.length===2&&btn(t('Compare / merge','Comparer / fusionner'),()=>inspect(...chosen),'btm-compare',working),
-            h('a',{href:'/tags/new',className:'btn btn-sm btn-secondary'},t('New tag','Nouvelle étiquette'))),
+            h('a',{href:base+'/tags/new',className:'btn btn-sm btn-secondary'},t('New tag','Nouvelle étiquette'))),
           action==='delete'&&h('small',null,t('Only unattached tags without hierarchy or local references.','Uniquement sans association, hiérarchie ou référence locale.')),
           comparisonBox(),...filtered.slice(0,limit).map(x=>tagRow(x,true)),loadMore(filtered));
       }
@@ -582,7 +583,7 @@
             !tags.some(x=>x.favorite)&&!items.some(x=>x.star)&&h('small',null,t('Use a star to pin tags or collections here.','Utilise une étoile pour épingler des étiquettes ou des collections ici.')),
             ...tags.filter(x=>x.favorite).slice(0,10).map(x=>tagRow(x)),
             row(...items.filter(x=>x.star).map(x=>h('button',{type:'button',className:'btn btn-sm btn-secondary',key:x.id,
-              onClick:()=>{if(write(sessionStorage,'pending',x.id))location.assign('/scenes');}},x.name)))));
+              onClick:()=>{if(write(sessionStorage,'pending',x.id))location.assign(base+'/scenes');}},x.name)))));
       }
       return h('section',{className:'btm'},
         row(...Object.entries(names).map(([key,label])=>h('button',{key,type:'button',className:'btn btn-sm btm-'+key+' '+(view===key?'btn-primary':'btn-secondary'),

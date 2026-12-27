@@ -172,7 +172,8 @@
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
     function journal(op){
       const prior=readHistory().filter(x=>x.key!==op.key);
-      if(!write(localStorage,'operations',[op,...prior].slice(0,20)))throw Error('quota');
+      for(let n=Math.min(20,prior.length+1);n>0;n--)if(write(localStorage,'operations',[op,...prior].slice(0,n)))return;
+      throw Error('quota');
     }
     async function applyOne(kind,c){
       const scene=kind==='scene';
@@ -214,7 +215,7 @@
         invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
         missing:t('Choose a tag or enter a value first.','Choisis d’abord une étiquette ou une valeur.'),
         format:t('Include {name} so that each tag gets its own value.','Ajoute {name} pour que chaque étiquette ait sa propre valeur.'),
-        quota:t('Local history full. Export your history before continuing.','Historique local plein. Exporte ton historique avant de continuer.'),
+        quota:t('Browser storage is full, history cannot be saved. Select fewer tags or free some space.','Stockage du navigateur plein, l’historique ne peut pas être enregistré. Sélectionne moins d’étiquettes ou libère de la place.'),
         stop:t('Stopped','Arrêt demandé')
       })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.'))+(e.names?' '+brief(e.names):'');}
       async function run(fn){

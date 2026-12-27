@@ -1103,7 +1103,9 @@
       pressed.current=null;
       if(document.activeElement!==document.body) return;
       const row=last.row?.isConnected&&last.row;
-      (row&&(row.querySelector('.bt-add-tag,.bt-collection-name')||row.querySelector('button,input,select'))||
+      // A text field would swallow the shortcuts of Stash, and a collection button would open that collection on Enter.
+      (row&&(last.to?row.querySelector(last.to):row.matches('.bt-collections')?form.current.querySelector('.bt-open-collections'):
+        row.querySelector('.bt-add-tag')||row.querySelector('button'))||
         form.current.querySelector('.bt-toggle')).focus({preventScroll:true});
     });
     const invalid=id=>error===id?{'aria-invalid':true,'aria-describedby':'bt-alert'}:{};

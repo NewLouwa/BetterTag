@@ -675,7 +675,7 @@
           h(TagSlot,{index,slot,t,tags,share:slot.id&&slot.mode!=='except'?
             ((slot.mode==='penalty'?-1:1)*100*(Number(slot.weight)||0)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
             update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})})))),
-      spec.slots.length<10&&button(t('+ Add tag','+ Ajouter un tag'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),false,'bt-add-tag'),
+      spec.slots.length<10&&button(t('+ Add tag','+ Ajouter un tag'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),undefined,'bt-add-tag'),
       missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),
       h('div',{className:'bt-row'},
         h('label',null,t('Minimum score','Score minimum'),
@@ -1284,7 +1284,7 @@
               const n=Number(e.target.value);frequency(n);write(localStorage,'interval',n);
             }},...[1,5,15,30].map(n=>h('option',{key:n,value:n},n+' min'))))),
         h('div',{className:'bt-recipes'},...templates.map(p=>h('button',{key:p.id,type:'button',
-          'data-recipe':p.id,className:'btn btn-sm '+(smart?.id===p.id?'btn-primary':'btn-secondary'),
+          'data-recipe':p.id,'aria-pressed':smart?.id===p.id,className:'btn btn-sm '+(smart?.id===p.id?'btn-primary':'btn-secondary'),
           onClick:()=>loadCollection(p)},p.name))),
         library.length>0&&h('div',{className:'bt-row'},...library.map(p=>h('span',{key:p.id,className:'btn-group'},
           button(p.name,()=>loadCollection(p),smart?.id===p.id,'bt-custom'),
@@ -1298,12 +1298,12 @@
             value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
               if(e.key==='Enter'){e.preventDefault();saveCollection();}
             }}),
-          button(t('Create','Créer'),()=>saveCollection(),false,'bt-create'),
-          isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),false,'bt-update')),
+          button(t('Create','Créer'),()=>saveCollection(),undefined,'bt-create'),
+          isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),undefined,'bt-update')),
         h('small',null,t('Includes Stash search, native criteria, Better Filter filters and the checked options. Changes require saving.',
           'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistrer pour conserver les modifications.')),
         smart&&h('div',{className:'bt-row'},
-          button(t('Exit collection','Quitter la collection'),leave,false,'bt-leave'),
+          button(t('Exit collection','Quitter la collection'),leave,undefined,'bt-leave'),
           h('small',null,selected?t('Refresh paused during selection','Actualisation suspendue pendant la sélection'):
             status.at?t('Last check ','Dernière vérification ')+new Date(status.at).toLocaleTimeString(fr?'fr':'en'):
             status.failed?t('Refresh failed','Échec de l’actualisation'):t('Refreshing…','Actualisation…'))),
@@ -1338,9 +1338,11 @@
     }
     function toggle() {write(localStorage,'fold',!fold);foldBar(!fold);}
 
-    function button(label,action,selected=false,classes='') {
-      return h('button',{type:'button',className:'btn btn-sm '+(selected?'btn-primary':'btn-secondary')+' '+classes,onClick:action},label);
+    // selected is true or false for choices, undefined for plain actions.
+    function button(label,action,selected,classes='',props) {
+      return h('button',{type:'button','aria-pressed':selected,className:'btn btn-sm '+(selected?'btn-primary':'btn-secondary')+' '+classes,onClick:action,...props},label);
     }
+    const plain={'aria-pressed':undefined};
     const input=(key,title)=>h('input',{className:'text-input form-control form-control-sm',inputMode:'decimal',
       value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
@@ -1351,7 +1353,7 @@
       return h('span',{className:'bt-range',title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
         'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
         field('min','Min'),field('max','Max'),
-        button(t('Apply age','Appliquer l’âge'),submitFields,true,'bt-apply-age'));
+        button(t('Apply age','Appliquer l’âge'),submitFields,true,'bt-apply-age',plain));
     }
     const labels=fr?['Mo','Go','Mio','Gio']:['MB','GB','MiB','GiB'];
     const chips=[
@@ -1414,7 +1416,7 @@
             ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
               h('label',{key:label},label,h('input',{type:'date',className:'text-input form-control form-control-sm',value:val,
                 min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value)}))),
-            button(t('Apply dates','Valider les dates'),calendarApply,true),
+            button(t('Apply dates','Valider les dates'),calendarApply,true,'',plain),
             button(t('Cancel','Annuler'),()=>{open(false);warn('');}))),
         row(t('Performer age','Âge du performer'),ageUI()),
         row(t('Sort by','Trier par'),
@@ -1432,7 +1434,7 @@
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
-      button((fold?'▸ ':'▾ ')+'Better Filter',toggle,false,'bt-toggle'),
+      button([h('span',{key:0,'aria-hidden':true},fold?'▸ ':'▾ '),'Better Filter'],toggle,undefined,'bt-toggle',{'aria-expanded':!fold}),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),
       h(Sync,{t,items:library,onReceive:setLibrary,compact:true}),
@@ -1451,7 +1453,7 @@
           h('button',{type:'button',onClick:remove,'aria-label':t('Remove ','Retirer ')+label,className:'btn btn-sm btn-outline-info'},'×')):
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
       h('div',{className:'bt-head-end'},
-        chips.length>0&&button(t('Reset','Réinitialiser'),reset,false,'bt-reset'),
+        chips.length>0&&button(t('Reset','Réinitialiser'),reset,undefined,'bt-reset'),
         languageButton(fr,()=>saveLanguage(!fr)?language(!fr):warn('storage'))),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
@@ -1557,7 +1559,8 @@
             write(sessionStorage,'size',null);write(sessionStorage,'period',null);
           }
         }},tag.name||'#'+tag.id)),
-      tags.length>5&&h('button',{type:'button',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
+      tags.length>5&&h('button',{type:'button','aria-expanded':all,'aria-label':all?(fr?'Moins de tags':'Less tags'):
+        fr?'Afficher '+(tags.length-5)+' autres tags':'Show '+(tags.length-5)+' more tags',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
   }
   api.patch.after('ScenePlayer',(...args)=>{
     const result=args.pop(),scene=args[0]?.scene;

@@ -12,6 +12,9 @@
 :is(.bt-size,.bt-library,.btm) :is(select,[type=checkbox]):focus-visible { outline:2px solid var(--ember,#fff); outline-offset:1px }
 /* Stash already draws a ring around its text fields; Ember removes it. */
 :is(.bt-size,.bt-library,.btm) .text-input:focus-visible { outline:2px solid var(--ember,transparent); outline-offset:1px }
+/* Stash removes the border of text fields. Its colour stays easy to override, so that a theme can show one. */
+:is(.bt-size,.bt-library,.btm) .text-input { border-width:1px; border-style:solid }
+:where(.bt-size,.bt-library,.btm) .text-input,:where(.bt-size,.bt-library,.btm) .text-input:focus { border-color:transparent }
 .bt-size strong { font-size:.9rem; margin-right:.25rem }
 .bt-head-end { display:flex; gap:.4rem; margin-left:auto }
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }

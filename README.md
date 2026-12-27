@@ -8,7 +8,7 @@ Find scenes by tag, performer age, file size and date added. Save the search as 
 
 ![Better Filter dashboard showing six untagged scenes and four possible duplicate pairs](docs/images/overview-en.png)
 
-*The dashboard shows 42 tagged scenes out of 48. All screenshots come from an isolated Stash Docker instance with fictional data and hidden thumbnails.*
+*The dashboard shows 42 tagged scenes out of 48. All screenshots come from an isolated Stash with fictional data and hidden thumbnails.*
 
 ## Install
 

@@ -8,7 +8,7 @@ Retrouve tes scènes par étiquette, âge du performer, taille de fichier et dat
 
 ![Tableau de bord Better Filter avec six scènes sans étiquette et quatre paires de doublons possibles](../docs/images/overview-fr.png)
 
-*Dans cet exemple, 42 scènes sur 48 sont étiquetées. Toutes les captures proviennent d’un Stash Docker isolé avec des données fictives et des miniatures masquées.*
+*Dans cet exemple, 42 scènes sur 48 sont étiquetées. Toutes les captures proviennent d’un Stash isolé avec des données fictives et des miniatures masquées.*
 
 ## Installation
 

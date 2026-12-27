@@ -713,6 +713,12 @@
     return write(localStorage,'backup',old)&&write(localStorage,'collections',next)?null:'storage';
   }
   const nameTaken=(name,items,t,id)=>[...recipes(t),...items].some(x=>x.id!==id&&x.name===name);
+  // Asks first, then saves the shorter library and drops the stored results.
+  function dropCollection(item,items,t,save) {
+    if(!window.confirm(t('Delete this collection only? ','Supprimer uniquement cette collection ? ')+item.name)||!save(items.filter(x=>x.id!==item.id))) return false;
+    for(const key of ['seen.','result.'])localStorage.removeItem('betterTag.'+key+item.id);
+    return true;
+  }
   const otherTab=['Collections changed in another tab. Reload first.','Collections modifiées dans un autre onglet. Recharge la page.'];
   // Only encrypted collection definitions leave this browser. Pairing codes stay local.
   const to64=bytes=>btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join(''));
@@ -918,8 +924,8 @@
     const file=R.useRef(null);
     function save(next) {
       const failed=saveLibrary(next,items);
-      if(failed) return warn(failed==='otherTab'?t(...otherTab):t('Storage full','Stockage saturé'));
-      setItems(next);edit(null);warn('');
+      if(failed) {warn(failed==='otherTab'?t(...otherTab):t('Storage full','Stockage saturé'));return false;}
+      setItems(next);edit(null);warn('');return true;
     }
     function replace(item){save(items.map(x=>x.id===item.id?item:x));}
     function move(id,index){
@@ -987,6 +993,7 @@
               let name=x.name+' (2)',n=3;while(items.some(y=>y.name===name))name=x.name+' ('+(n++)+')';
               save([...items,{...x,id:'custom-'+Date.now(),name}]);
             }),
+            btn(t('Delete','Supprimer'),()=>{back.current='bt-folder';dropCollection(x,items,t,save);},{'aria-label':t('Delete ','Supprimer ')+x.name}),
             arrow(-1,'bt-up-','↑',t('Move up ','Monter ')),arrow(1,'bt-down-','↓',t('Move down ','Descendre '))),
           editing?.id===x.id&&h('form',{onSubmit:e=>{
             e.preventDefault();const name=editing.name.trim();
@@ -1253,11 +1260,7 @@
       } catch(e) {warn(e.message);}
     }
     function removeCollection(item) {
-      if(!window.confirm(t('Delete this collection only? ','Supprimer uniquement cette collection ? ')+item.name)) return;
-      if(persist(library.filter(x=>x.id!==item.id))){
-        for(const key of ['seen.','result.'])localStorage.removeItem('betterTag.'+key+item.id);
-        if(smart?.id===item.id)leave();
-      }
+      if(dropCollection(item,library,t,persist)&&smart?.id===item.id) leave();
     }
     function collectionUI() {
       const condition=(key,label)=>h('label',{key},h('input',{type:'checkbox',checked:!!flags[key],

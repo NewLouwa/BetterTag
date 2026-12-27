@@ -32,6 +32,9 @@
 .bt-results button:hover,.bt-results button[aria-selected=true] { background:var(--primary,#147bb8); color:white }
 .bt-tags .bt-row { margin:.35rem 0 }
 .bt-score { position:absolute; top:2.1rem; left:.5rem; padding:.12rem .4rem; color:white; background:#115f55; font-size:.8rem; font-weight:600; border-radius:.25rem; pointer-events:none }
+/* On rated cards the banner starts below the date, and the score sits above the file size. */
+.scene-card:has(.bt-added) .rating-banner { top:2.4rem }
+.scene-card:has(.rating-banner) .bt-score { top:calc(100% - 3.5rem) }
 .bt-card-metrics { display:block; font-size:.8rem; padding:.2rem .5rem; font-variant-numeric:tabular-nums }
 .bt-size .bt-toggle { font-weight:600; background:transparent; border:0; color:inherit }
 .bt-fold > :not(.bt-toggle):not(span) { display:none }

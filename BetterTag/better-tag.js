@@ -442,6 +442,11 @@
     if(order!=null&&!['DESC','ASC','native'].includes(order)) return false;
     try {storageOptions(x.draft);return true;} catch {return false;}
   }
+  // What a collection selects, as text. The dates of a relative rule move every day and Stash criteria can change places, the rules stay the same.
+  function rulesOf(x) {
+    return JSON.stringify([x.draft,Object.entries(x.native||{}).filter(([k])=>!(x.date&&k==='created_at')).sort(([a],[b])=>a<b?-1:1),
+      x.query,Object.keys(x.flags||{}).filter(k=>x.flags[k]).sort(),{...x.date,signature:null}]);
+  }
   function read(storage,key,fallback) {
     try {return JSON.parse(storage.getItem('betterTag.'+key))??fallback;} catch {return fallback;}
   }
@@ -477,7 +482,7 @@
     return value.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={list,validCollection,syncStep,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={list,rulesOf,validCollection,syncStep,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -1274,8 +1279,6 @@
       if(failed){warn(failed);return false;}
       setLibrary(next);warn('');return true;
     }
-    // The date signature changes every day, the rule itself does not.
-    const rules=x=>JSON.stringify([x.draft,x.native,x.query,Object.keys(x.flags||{}).filter(k=>x.flags[k]).sort(),{...x.date,signature:null}]);
     function saveCollection(replace=false) {
       const label=title.trim()||(replace?collectionName:'');
       if(!label||(!(replace&&label===collectionName)&&nameTaken(label,library,t,replace?smart.id:null)))
@@ -1288,7 +1291,7 @@
         }};
         if(!persist(replace?library.map(x=>x.id===id?item:x):[...library,item])) return;
         // With new rules, scenes already in the library are not new. The next result sets the baseline again.
-        if(replace&&rules(item)!==rules(currentItem)) localStorage.removeItem('betterTag.seen.'+id);
+        if(replace&&rulesOf(item)!==rulesOf(currentItem)) localStorage.removeItem('betterTag.seen.'+id);
         loadCollection(item);tell(replace);
       } catch(e) {warn(e.message);}
     }

@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {size,bounds,select,collect,since}=require('../BetterTag/better-tag.js');
 const {measurements,summarize,storageOptions,defaults}=require('../BetterTag/better-tag.js');
 const {weights,makeScorer,initialTags,tagText}=require('../BetterTag/better-tag.js');
-const {recipes,smartMatch,monthStart,due}=require('../BetterTag/better-tag.js');
+const {rulesOf,recipes,smartMatch,monthStart,due}=require('../BetterTag/better-tag.js');
 const group=(op,...children)=>({op,children}),rule=(field,value,cmp='min')=>({field,value,cmp});
 const tree=logic=>storageOptions({min:'',max:'',unit:1,logic});
 test('groups count whole native results, before pagination, including nested exclusions',()=>{
@@ -416,6 +416,17 @@ test('page size defaults to 25, -1 returns all, and unknown sizes count only wit
  const aged=[{id:'1',ages:[30]},{id:'2',ages:[]},{id:'3'},{id:'4',ages:[20]}];
  assert.deepEqual([{age:{lo:25}},{}].map(range=>{const r=select(aged,range,{});return [r.count,r.ageless];}),[[1,2],[4,0]]);
  assert.equal(select(rows,{hi:5n},{}).count,29);
+});
+test('collection rules ignore moving dates and the order of criteria, not real changes',()=>{
+ const day=value=>({value:{value},modifier:'GREATER_THAN'});
+ const item=(native,x={})=>({draft:{min:'',max:'',unit:1},native,query:'',flags:{uhd:false},date:{days:7,signature:'a'},...x});
+ const saved=rulesOf(item({created_at:day('2026-01-01'),organized:'false'}));
+ assert.equal(rulesOf(item({organized:'false',created_at:day('2026-01-02')},{date:{days:7,signature:'b'},flags:{}})),saved);
+ assert.notEqual(rulesOf(item({organized:'true',created_at:day('2026-01-01')})),saved);
+ assert.notEqual(rulesOf(item({organized:'false'},{date:{days:30}})),saved);
+ assert.notEqual(rulesOf(item({organized:'false'},{flags:{uhd:true}})),saved);
+ const at=(value,fixed)=>rulesOf(item({created_at:day(value)},{date:fixed?{fixed:['GREATER_THAN',value,'']}:null}));
+ for(const fixed of [true,false]) assert.notEqual(at('2026-01-01',fixed),at('2026-01-02',fixed));
 });
 test('sizes that a number cannot hold exactly are unknown, except as text',()=>{
  assert.equal(size([{id:1,size:2**53}]),null);

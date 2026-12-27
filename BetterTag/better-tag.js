@@ -1215,18 +1215,20 @@
             'Index BetterPlayer absent ou incomplet. Seules les correspondances connues sont affichées.'):
           t('Embedded tracks from BetterPlayer’s indexed MKV files.','Pistes intégrées des MKV indexés par BetterPlayer.')));
     }
-    function keep(items) {
+    // Start from storage, not from this tab's copy: another tab may have saved shortcuts since.
+    function keep(change) {
+      const items=change(list('presets'));
       if(!write(localStorage,'presets',items)) return warn('storage');
       save(items);warn('');
     }
     function savePreset() {
       try {storageOptions(draft);} catch(e) {warn(e.message);return;}
       const label=name.trim();
-      if(!label || presets.some(p=>p.name===label)) return warn('name');
+      if(!label || list('presets').some(p=>p.name===label)) return warn('name');
       const date=matches ? rule : current ? {fixed:JSON.parse(signature)} : null;
       const rank=weights(draft.ranking);
       const sorted=rank&&rank.order!=='native';
-      keep([...presets,{name:label,draft:{...draft,smart:null},date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
+      keep(saved=>[...saved,{name:label,draft:{...draft,smart:null},date,sort:sorted?'filesize':filter.sortBy,direction:sorted?rank.order:filter.sortDirection}]);
       rename('');
     }
     function restore(p) {
@@ -1327,7 +1329,7 @@
         row(t('Shortcuts','Raccourcis'),
           ...presets.map(p=>h('span',{key:p.name,className:'btn-group'},
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
-              'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(presets.filter(x=>x!==p))},'×'))),
+              'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(saved=>saved.filter(x=>x.name!==p.name))},'×'))),
           h('div',{className:'bt-save'},
             h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
               placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),

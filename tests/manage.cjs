@@ -6,11 +6,12 @@ module.exports=async function testManager({page,gql,url,wait}){
  const create=async(title,tag_ids)=>(await gql('mutation($i:SceneCreateInput!){sceneCreate(input:$i){id}}',{i:{title,tag_ids}})).sceneCreate.id;
  const extraTag=await tag('Second addition');
  const first=await create('One',[a,c]);const second=await create('Two',[a,b]);await create('Three',[b]);await create('No tags',[]);
- const errors=[];
+ const errors=[],expected=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('JS',e.message);});
  page.on('response',async r=>{
   if(r.url().endsWith('graphql')&&r.request().postData()?.includes(' BT')){
-   try{const json=await r.json();if(json.errors)console.log('GraphQL',JSON.stringify(json.errors).slice(0,350));}catch{}
+   const found=(await r.json().catch(()=>null))?.errors?.filter(e=>!expected.includes(e.message));
+   if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
   }
  });
  page.setDefaultTimeout(5500);
@@ -195,6 +196,7 @@ module.exports=async function testManager({page,gql,url,wait}){
  await manage(letters,'description','Two');await accept('12 / 12 applied');await all('Two');
  await click('.btm-history');await line(1).locator('.btm-restore').click();await says(/^Changed again since, nothing to restore: /);await all('Two');
  edits=0;await page.route('**/graphql',third);await click('.btm-restore');await accept('3 / 12 applied Stopped');await page.unroute('**/graphql',third);
+ await line(0).getByText('3 / 12').waitFor();
  await line(1).locator('.btm-restore').click();await says('Preview · 9 / 9');await accept('9 / 9 applied');await all('One');
  await line(2).getByText('Restored',{exact:true}).waitFor();
  await gql('mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}',{i:{id:batch[0],description:'Kept'}});
@@ -208,7 +210,7 @@ module.exports=async function testManager({page,gql,url,wait}){
  await line(1).getByText('Restored',{exact:true}).waitFor();assert.equal(await line(2).locator('.btm-restore').count(),1);
  const gone=await create('Gone',[c]),stays=await create('Stays',[c]);
  await store('operations',[{key:'old',kind:'scene',at:1,total:2,changes:[gone,stays].map((id,i)=>({id,label:['Gone','Stays'][i],before:{tag_ids:[c,d]},after:{tag_ids:[c]},stamp:'1',done:'2',applied:true}))}]);
- await gql('mutation($i:SceneDestroyInput!){sceneDestroy(input:$i)}',{i:{id:gone}});
+ await gql('mutation($i:SceneDestroyInput!){sceneDestroy(input:$i)}',{i:{id:gone}});expected.push('scene with id '+gone+' not found');
  await page.goto(hub);await ready();await click('.btm-history');await click('.btm-restore');
  await page.locator('.btm-scroll').getByText('Stays · Summer → Summer, Daylight').waitFor();await says(/changed since: Gone$/);
  await accept('1 / 1 applied');
@@ -238,6 +240,34 @@ module.exports=async function testManager({page,gql,url,wait}){
  await page.setViewportSize({width:390,height:844});await wait(300);
  assert(await page.locator('.btm').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  console.log('PASS group merge, stale preview guard and mobile');
+ await page.setViewportSize({width:1450,height:900});
+ const target=await tag('Merge target'),spare=await tag('Merge spare'),free=await tag('Free'),parent=await tag('Branch'),leaf=await tag('Leaf',[parent]);
+ const linked=await create('Leaf scene',[leaf]);
+ const saves=[];page.on('download',x=>saves.push(x.suggestedFilename()));
+ const merging=async()=>{
+  await manage(['Merge target','Merge spare'],'merge');await says('Choose a tag or enter a value first.');
+  await page.locator('.btm-param').selectOption(target);await click('.btm-preview');await page.locator('.btm-commit').waitFor();
+ };
+ await merging();await gql('mutation($i:TagUpdateInput!){tagUpdate(input:$i){id}}',{i:{id:target,description:'Edited elsewhere'}});
+ await accept(/^0 \/ 1 applied Changed since preview/);assert(await info(spare));
+ saves.length=0;await merging();await accept('1 / 1 applied');assert.equal(await info(spare),null);
+ assert.equal(saves.length,1);assert.match(saves[0],/^BetterTag-backup-\d+\.json$/);
+ await manage(['Free'],'delete');await page.locator('.btm-commit').waitFor();
+ await gql('mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}',{i:{id:linked,tag_ids:[leaf,free]}});
+ await accept(/^0 \/ 1 applied Changed since preview/);assert(await info(free));
+ await gql('mutation($i:SceneUpdateInput!){sceneUpdate(input:$i){id}}',{i:{id:linked,tag_ids:[leaf]}});
+ saves.length=0;await manage(['Free'],'delete');await accept('1 / 1 applied');assert.equal(await info(free),null);assert.equal(saves.length,1);
+ console.log('PASS merges and deletions save a backup file and refuse tags edited after the preview');
+ await click('.btm-tree');
+ await page.getByRole('button',{name:'Count branch Branch',exact:true}).click();
+ await page.getByRole('button',{name:'Count branch Branch : 1',exact:true}).waitFor();
+ const node=name=>page.locator('.btm-line').filter({has:page.getByRole('checkbox',{name,exact:true})});
+ await node('Merge target').dragTo(node('Branch'));await page.locator('.btm-scroll').getByText('Merge target · — → Branch').waitFor();await accept('1 / 1 applied');
+ assert.equal((await info(target)).parents[0].id,parent);
+ await page.evaluate(()=>{for(const k of ['size','period'])sessionStorage.setItem('betterTag.'+k,JSON.stringify(k==='size'?{}:{days:1}));});
+ await node('Leaf').locator('.btm-open').evaluate(el=>{el.addEventListener('click',e=>e.preventDefault());el.click();});
+ assert.deepEqual(await page.evaluate(()=>['size','period'].map(k=>JSON.parse(sessionStorage.getItem('betterTag.'+k)))),[null,null]);
+ console.log('PASS branch count, drop onto a parent and scene links without the last size and period');
  const seen=s=>page.locator(s).first().evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;});
  const focused=s=>page.locator(s).evaluateAll(els=>els.some(el=>el===document.activeElement));
  for(let i=0;i<14;i++)await tag('Row '+String.fromCharCode(65+i));
@@ -277,7 +307,10 @@ module.exports=async function testManager({page,gql,url,wait}){
  assert(ignores.includes('Ignore Cloud and Clouds'));
  await page.locator('.btm-ignore').first().focus();await page.keyboard.press('Enter');await wait(100);assert.equal(await active(),ignores[1]);
  const hides=await names('.btm-hide');
+ await store('ignored',['1-2']);
  await page.locator('.btm-hide').last().focus();await page.keyboard.press('Enter');await wait(100);assert.equal(await active(),hides.at(-2));
+ const hidden=await page.evaluate(()=>JSON.parse(localStorage['betterTag.ignored']));
+ assert.equal(hidden.length,2);assert.equal(hidden[0],'1-2','a pair hidden in another tab is lost');
  const compare=(await names('.btm-compare'))[1];
  await page.locator('.btm-compare').nth(1).focus();await page.keyboard.press('Enter');await page.locator('.btm-merge').waitFor();await wait(200);
  await page.getByText('Reverse',{exact:true}).click();await wait(400);

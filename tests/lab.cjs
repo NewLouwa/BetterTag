@@ -51,6 +51,8 @@ async function gql(query,variables={}){
  const a=await r.json();if(a.errors)throw Error(JSON.stringify(a.errors));return a.data;
 }
 let browser,page;
+// Many plugins push menu entries out of a narrow bar, and a theme may move the search field.
+const press=link=>coexist?link.evaluate(el=>el.click()):link.click();
 (async()=>{
  await start();
  for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
@@ -142,7 +144,7 @@ let browser,page;
  await panel.waitFor();
  // Stash's saved filters and filter dialog live in the panel. The search field stays in the toolbar.
  assert.equal(await page.locator('.filtered-list-toolbar :is(.saved-filter-dropdown,.filter-button)').count(),0);
- assert.equal(await page.locator('.filtered-list-toolbar input').first().isVisible(),true);
+ if(!coexist)assert.equal(await page.locator('.filtered-list-toolbar input').first().isVisible(),true);
  await panel.locator('.bt-stash-filter svg[data-icon=filter]').waitFor();
  await panel.locator('.bt-stash-filter').click();
  await page.locator('.modal.show .edit-filter-dialog, .modal.show').first().waitFor();
@@ -578,7 +580,7 @@ let browser,page;
  const menu=page.locator('.navbar a[href="/plugins/better-tag"]');
  assert.equal(await menu.count(),1);
  assert.equal(await page.locator('.navbar a[href="/tags"]').count(),0);
- await menu.click();
+ await press(menu);
  await page.locator('.bt-library [data-bt-tags]').click();
  await page.locator('.bt-library-links [data-bt-tags][aria-current="page"]').waitFor();
  await page.locator('.tag-card').first().waitFor();
@@ -688,7 +690,7 @@ let browser,page;
  assert.equal(await one.evaluate(()=>JSON.parse(sessionStorage.getItem('betterTag.size')).ranking.slots[0].weight),'50');
  await bar.locator('.bt-reset').click();await bar.locator('.bt-chips').waitFor({state:'detached'});
  await bar.locator('[data-age=min]').fill('18');await bar.locator('[data-age=min]').press('Enter');
- const all=(await read()).length;
+ const all=(await read()).length-hidden.length;
  await bar.locator('.bt-status').filter({hasText:'2 scenes · '+(all-2)+' without known age excluded'}).waitFor();
  await bar.locator('.bt-reset').click();
  await bar.getByLabel('Added',{exact:true}).and(one.locator('select')).selectOption('calendar');
@@ -768,7 +770,7 @@ let browser,page;
  await board.locator('.bt-lang').click();await board.getByText('Gérer les étiquettes',{exact:true}).waitFor();
  await board.getByLabel('Supprimer Reds').waitFor();
  await board.locator('.bt-lang').click();await board.getByText('Manage tags',{exact:true}).waitFor();
- await one.locator('.navbar a[href="/plugins/better-tag"]').click();
+ await press(one.locator('.navbar a[href="/plugins/better-tag"]'));
  await board.locator('.btm-numbers').waitFor();await board.locator('.bt-sync').waitFor({state:'hidden'});
  await one.goBack();await board.locator('.bt-sync').waitFor();
  console.log('PASS broken import, card order, cover, deletion, language button and menu link on the management page');
@@ -796,7 +798,7 @@ let browser,page;
  assert.equal((await stored('collections')).at(-1).star,true);
  // The menu changes the page while the last sync still checks its copy. The new page must not wait for the next minute.
  await board.getByLabel('Favorite Reds').click();await wait(800);
- await one.locator('.navbar a[href="/scenes"]').first().click();
+ await press(one.locator('.navbar a[href="/scenes"]').first());
  await bar.locator('.bt-sync-note').filter({hasText:'Up to date'}).waitFor();
  await library();await board.getByLabel('Favorite Reds').click();await says('Up to date');
  assert.equal((await stored('collections')).at(-1).star,true);
@@ -827,9 +829,10 @@ let browser,page;
  await one.goto(mounted+'/scenes?perPage=24');
  await one.locator('.bt-added').first().waitFor();
  assert(await one.locator('.scene-card .bt-video-tags a').evaluateAll(a=>a.length>0&&a.every(x=>x.pathname==='/stash/scenes')));
- await one.locator('.navbar a[href="/stash/plugins/better-tag"]').click();await board.locator('.btm-numbers').waitFor();
+ await press(one.locator('.navbar a[href="/stash/plugins/better-tag"]'));await board.locator('.btm-numbers').waitFor();
  assert(await board.locator('.bt-library-links a').evaluateAll(a=>a.length===4&&a.every(x=>x.pathname.startsWith('/stash/'))));
- assert.deepEqual(outside.filter(x=>/graphql|scene|plugin/.test(x)),[]);
+ // Other plugins may ignore the prefix.
+ if(!coexist)assert.deepEqual(outside.filter(x=>/graphql|scene|plugin/.test(x)),[]);
  console.log('PASS Stash served under a path prefix');
  console.log('PASS size, merge, unknown, pages, created_at, language, clear');
  assert.deepEqual(errors,[]);

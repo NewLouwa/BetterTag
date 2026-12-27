@@ -699,6 +699,9 @@
   const onScenes=()=>/^\/scenes\/?$/.test(path());
   const route='/plugins/better-tag';
   const french=()=>localStorage.getItem('betterTag.lang')==='fr';
+  const plainClick=e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0;
+  const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+  const nativeRanking=draft=>({...draft,ranking:{...draft.ranking,order:'native'}});
   // Returns null, or the reason: another tab or the sync changed the library, or storage is full.
   function saveLibrary(next,expected) {
     const old=list('collections');
@@ -723,7 +726,7 @@
     if(!configuration.plugins)throw Error('network');
     return configuration.plugins.BetterTag||configuration.plugins.bettertag||{};
   }
-  const signatureOf=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  const signatureOf=async bytes=>hex(await crypto.subtle.digest('SHA-256',bytes));
   async function secret(code) {
     if(!/^[a-f0-9]{64}$/.test(code)) throw Error('code');
     const raw=Uint8Array.from(code.match(/../g),x=>parseInt(x,16));
@@ -858,7 +861,7 @@
           localStorage.removeItem('betterTag.pair');reveal(false);show('off');
         },'disconnect')):
       h(R.Fragment,null,
-        button(t('Enable sync','Activer la synchro'),()=>run('create',Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')),'enable'),
+        button(t('Enable sync','Activer la synchro'),()=>run('create',hex(crypto.getRandomValues(new Uint8Array(32)))),'enable'),
         h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
         button(t('Pair','Associer'),()=>{
           if(entry&&(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?'))))run('join',entry);
@@ -878,7 +881,7 @@
         link(route+'?view=collections','Collections',collections),
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
       link('/scenes',fr?'Classer par tags':'Rank by tags',false,{onClick:e=>{
-        if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0)write(sessionStorage,'openWeights',true);
+        if(plainClick(e))write(sessionStorage,'openWeights',true);
       }}));
   }
   api.patch.after('FilteredTagList',(...args)=>{
@@ -1060,10 +1063,7 @@
     function sort(direction,field='filesize') {
       const next=filter.setSortBy(field);
       next.sortDirection=direction;
-      if(active?.range.tags) {
-        const value={...active.draft,ranking:{...active.draft.ranking,order:'native'}};
-        submit(value,false,true);
-      }
+      if(active?.range.tags) submit(nativeRanking(active.draft),false,true);
       setFilter(next);
     }
     const current=filter.criteriaFor('created_at')[0];
@@ -1076,7 +1076,7 @@
       c.value='false';
       const kept=filter.replaceCriteria('organized',[c]).changePage(1);
       listSelect.onSelectNone();
-      if(active?.range.tags) submit({...active.draft,ranking:{...active.draft.ranking,order:'native'}},false,true);
+      if(active?.range.tags) submit(nativeRanking(active.draft),false,true);
       const next=kept.setSortBy('created_at');
       next.sortDirection='DESC';
       setFilter(next);
@@ -1528,7 +1528,7 @@
       ...(all?tags:tags.slice(0,5)).map(tag=>h('a',{key:tag.id,href:base+api.utils.NavUtils.makeTagScenesUrl(tag),
         title:(fr?'Voir les scènes · ':'View scenes · ')+tag.name,
         onClick:e=>{
-          if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){
+          if(plainClick(e)){
             write(sessionStorage,'size',null);write(sessionStorage,'period',null);
           }
         }},tag.name||'#'+tag.id)),

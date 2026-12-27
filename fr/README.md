@@ -12,7 +12,7 @@ Retrouve tes scènes par étiquette, âge du performer, taille de fichier et dat
 
 ## Installation
 
-**Testé avec Stash 0.32.1 et Better Filter 0.13.0.** Tu dois pouvoir accéder aux paramètres des plugins de Stash. Aucun service supplémentaire, outil de compilation ou clé API à configurer.
+**Testé avec Stash 0.32.1 et Better Filter 0.14.0.** Tu dois pouvoir accéder aux paramètres des plugins de Stash. Aucun service supplémentaire, outil de compilation ou clé API à configurer.
 
 1. Ouvre **Paramètres → Plugins → Plugins disponibles**. Si **NewLouwa** figure déjà dans la liste, passe à l’étape 3.
 2. Clique sur **Ajouter une source**, nomme-la **NewLouwa**, colle l’adresse ci-dessous et enregistre.
@@ -28,7 +28,7 @@ Retrouve tes scènes par étiquette, âge du performer, taille de fichier et dat
 <details>
 <summary>Installation manuelle de secours</summary>
 
-Si le catalogue est indisponible, télécharge [BetterTag-0.13.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.13.0/BetterTag-0.13.0.zip). Extrais les quatre fichiers directement dans un dossier `BetterTag` du répertoire des plugins de Stash. Recharge les plugins puis actualise le navigateur. Utilise une seule méthode d’installation pour éviter les doublons.
+Si le catalogue est indisponible, télécharge [BetterTag-0.14.0.zip](https://github.com/NewLouwa/BetterTag/releases/download/v0.14.0/BetterTag-0.14.0.zip). Extrais les quatre fichiers directement dans un dossier `BetterTag` du répertoire des plugins de Stash. Recharge les plugins puis actualise le navigateur. Utilise une seule méthode d’installation pour éviter les doublons.
 
 </details>
 

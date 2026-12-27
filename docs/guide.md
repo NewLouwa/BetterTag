@@ -1,4 +1,4 @@
-# Better Filter 0.13.1 user guide
+# Better Filter 0.14.0 user guide
 
 [Quick start](../README.md) · [Français](../fr/guide.md)
 
@@ -115,4 +115,4 @@ Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in D
 
 The 0.8.0 to 0.9.0 upgrade was tested on Stash 0.32.1 for Windows with a local catalog and nine other plugins loaded.
 
-The 0.13.1 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.
+The 0.14.0 panel was tested on Stash 0.32.1 for Linux with synthetic scenes.

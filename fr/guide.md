@@ -1,4 +1,4 @@
-# Guide de Better Filter 0.13.1
+# Guide de Better Filter 0.14.0
 
 [Prise en main](README.md) · [English](../docs/guide.md)
 
@@ -116,4 +116,4 @@ Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a é
 
 La mise à jour de la 0.8.0 vers la 0.9.0 a été testée sur Stash 0.32.1 sous Windows avec un catalogue local et neuf autres plugins chargés.
 
-Le panneau de la 0.13.1 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.
+Le panneau de la 0.14.0 a été testé sur Stash 0.32.1 sous Linux avec des scènes synthétiques.

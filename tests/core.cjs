@@ -46,6 +46,7 @@ test('collections combine dimensions, tags and indexed tracks without inventing 
  const index={items:{7:{audio:[{},{}],subs:['fra']}}};
  assert.equal(smartMatch(row,flags,index),true);
  assert.equal(smartMatch({...row,tagIds:['1']},flags,index),false);
+ assert.equal(smartMatch(row,{multi:true},{items:{7:{audio:[{}]}}}),false);
  assert.equal(smartMatch({...row,dimensions:[{width:1920,height:1080}]},flags,index),false);
  assert.equal(smartMatch({...row,captions:[{language_code:'fr-CA'}]},{french:true},null),true);
  assert.equal(smartMatch({...row,captions:[{language_code:'en'}]},{french:true},null),false);
@@ -364,4 +365,71 @@ test('sync never overwrites when both sides changed',()=>{
      assert.equal(step(mode,dirty,newer,false,false),'code');
    }
  }
+});
+test('older storage criteria filter by studio, performer, none and possible gain',()=>{
+ const rows=[sample,{...sample,id:'2',studio:null,performers:[]},{...sample,id:'3',studio:{id:'12'},performers:[{id:'6',name:'Q'}],files:[second]}].map(measurements);
+ const pick=opts=>select(rows,config(opts),{}).ids;
+ assert.deepEqual(pick({group:{type:'studio',id:'11'}}),[1]);
+ assert.deepEqual(pick({group:{type:'studio',id:'none'}}),[2]);
+ assert.deepEqual(pick({group:{type:'performer',id:'6'}}),[1,3]);
+ assert.deepEqual(pick({group:{type:'performer',id:'none'}}),[2]);
+ assert.deepEqual(pick({gains:true}),[1,2]);
+ const {cards,stats}=select(rows,config({gains:true}),{});
+ assert.equal(cards[1].saving,45000000);assert.equal(stats.saving,45000000);
+});
+test('an exclusive minimum leaves the exact size out and cannot equal the maximum',()=>{
+ const range=(min,max)=>storageOptions({min,max,unit:1,exclusive:true});
+ const rows=[2000000000n,2000000001n,3000000000n,3000000001n].map((bytes,i)=>({id:String(i+1),bytes}));
+ assert.deepEqual(select(rows,range('2','3'),{}).ids,[2,3]);
+ assert.throws(()=>range('2','2'),/range/);
+});
+test('penalties never go below zero',()=>{
+ const slots=[{id:'a',mode:'prefer',weight:'10'},{id:'b',mode:'penalty',weight:'60'}];
+ assert.equal(makeScorer(weights({...initialTags(),slots}),tags)(['a','b']),0);
+ assert.equal(makeScorer(weights({...initialTags(),slots}),tags)(['a']),100);
+});
+test('month and fixed date rules, with fixed values kept as they are',()=>{
+ const {dateInput}=require('../BetterTag/better-tag.js');
+ assert.deepEqual(dateInput({month:true}),{modifier:'GREATER_THAN',value:monthStart()});
+ assert.deepEqual(dateInput({fixed:['BETWEEN','2024-01-01','2024-02-01']}),{modifier:'BETWEEN',value:'2024-01-01',value2:'2024-02-01'});
+ assert.deepEqual(dateInput({fixed:['LESS_THAN','2024-01-01','']}),{modifier:'LESS_THAN',value:'2024-01-01',value2:undefined});
+});
+test('collect rejects moving results and carries only the requested details',async()=>{
+ const pages=(...list)=>collect(async page=>list[page-1],()=>{});
+ const s=id=>({id,files:[]});
+ await assert.rejects(pages({count:3,scenes:[s('1')]},{count:2,scenes:[s('2')]}),/changed/);
+ await assert.rejects(pages({count:2,scenes:[s('1')]},{count:2,scenes:[s('1')]}),/changed/);
+ await assert.rejects(pages({count:1,scenes:[s('1'),s('2')]}),/changed/);
+ const file={id:'9',size:5,width:640,height:360},progress=[];
+ const [row,bare]=await collect(async()=>({count:2,scenes:[{id:'1',files:[file],tags:[{id:'4'}],captions:[{language_code:'fr'}]},{id:'2',files:[{id:'8',size:1}]}]}),(...n)=>progress.push(n));
+ assert.deepEqual(row,{id:'1',bytes:5n,captions:[{language_code:'fr'}],dimensions:[file],tagIds:['4']});
+ assert.deepEqual(bare,{id:'2',bytes:1n});
+ assert.deepEqual(progress,[[2,2]]);
+});
+test('page size defaults to 25, -1 returns all, and unknown sizes count only with a size bound',()=>{
+ const rows=Array.from({length:30},(_,i)=>({id:String(i+1),bytes:i?1n:null,tagIds:['a']}));
+ assert.equal(select(rows,{},{}).ids.length,25);
+ assert.deepEqual(select(rows,{},{page:2}).ids,[26,27,28,29,30]);
+ assert.equal(select(rows,{},{per_page:-1}).ids.length,30);
+ assert.equal(select(rows,{tags:ranking()},{},tags).unknown,0);
+ assert.equal(select(rows,{lo:0n},{}).unknown,1);
+ assert.equal(select(rows,{hi:5n},{}).count,29);
+});
+test('sizes that a number cannot hold exactly are unknown, except as text',()=>{
+ assert.equal(size([{id:1,size:2**53}]),null);
+ assert.equal(size([{id:1,size:'9007199254740993'}]),9007199254740993n);
+});
+test('filters of every kind combine with AND',()=>{
+ const base={bytes:5n,tagIds:['a'],dimensions:[{width:3840,height:2160}],ages:[30]};
+ const rows=[base,{...base,bytes:1n},{...base,tagIds:[]},{...base,dimensions:[{width:1920,height:1080}]},{...base,dimensions:[{width:2160,height:3840}]},{...base,ages:[20]}].map((r,i)=>({...r,id:String(i+1)}));
+ const range=storageOptions({min:'0.000003',max:'',unit:0,smart:{uhd:true},age:{min:'25',max:''},
+   ranking:{...initialTags(),slots:[{id:'a',mode:'and',weight:'10'}]},video:[{op:'and',field:'orientation',value:'wide'}]});
+ assert.deepEqual(select(rows,range,{},tags).ids,[1]);
+});
+test('AND, OR and EXCEPT groups give the expected truth table',()=>{
+ const rows=[[],['1'],['2'],['1','2']].map((tagIds,i)=>({id:String(i+1),bytes:null,tagIds}));
+ const pick=(op,...ids)=>select(rows,tree(group('and',group(op,...ids.map(id=>rule('tag',id))))),{},[{id:'1'},{id:'2'}]).ids;
+ assert.deepEqual(pick('and','1','2'),[4]);
+ assert.deepEqual(pick('or','1','2'),[2,3,4]);
+ assert.deepEqual(pick('except','1','2'),[1]);
 });

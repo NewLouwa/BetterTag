@@ -620,7 +620,7 @@
       h('div',{className:'bt-picker'},
         slot.id?h('button',{type:'button',className:'btn btn-secondary btn-sm bt-chosen',
           title:t('Remove tag','Retirer le tag'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
-        h('input',{className:'form-control form-control-sm',type:'search',autoComplete:'off',value:query,
+        h('input',{className:'text-input form-control form-control-sm',type:'search',autoComplete:'off',value:query,
           'aria-label':'Tag '+(index+1),placeholder:t('Tag or alias','Tag ou alias'),role:'combobox',
           'aria-expanded':open,'aria-controls':'bt-results-'+index,
           'aria-activedescendant':open&&found[cursor]?'bt-choice-'+index+'-'+cursor:undefined,
@@ -632,7 +632,7 @@
             id:'bt-choice-'+index+'-'+i,tabIndex:-1,
             onMouseDown:e=>e.preventDefault(),onClick:()=>choose(tag)},tag.name,
             text&&!tagText(tag.name).includes(text)&&h('small',null,' · '+tag.aliases.find(a=>tagText(a).includes(text))))))),
-      h('input',{className:'form-control form-control-sm bt-weight',type:'text',inputMode:'numeric',
+      h('input',{className:'text-input form-control form-control-sm bt-weight',type:'text',inputMode:'numeric',
         'aria-label':t('Weight ','Poids ')+(index+1),maxLength:3,disabled:slot.mode==='except',value:slot.weight,
         onChange:e=>update({weight:e.target.value})}),
       h('small',null,share+' %'));
@@ -667,7 +667,7 @@
       tags&&h('div',{className:'bt-slots'},spec.slots.map((slot,index)=>
         h('div',{key:index,className:'bt-tag-rule'},
           h('div',{className:'bt-mode-row'},
-            h('select',{className:'form-control form-control-sm bt-mode','aria-label':t('Role ','Rôle ')+(index+1),value:slot.mode||'prefer',
+            h('select',{className:'btn-secondary form-control form-control-sm bt-mode','aria-label':t('Role ','Rôle ')+(index+1),value:slot.mode||'prefer',
               onChange:e=>edit({slots:spec.slots.map((s,i)=>i===index?{...s,mode:e.target.value}:s)})},
               ...Object.entries(modes).map(([mode,names])=>h('option',{key:mode,value:mode},t(...names)))),
             spec.slots.length>3&&h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove slot ','Retirer la ligne ')+(index+1),
@@ -679,11 +679,11 @@
       missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),
       h('div',{className:'bt-row'},
         h('label',null,t('Minimum score','Score minimum'),
-          h('input',{type:'text',className:'form-control form-control-sm bt-threshold',inputMode:'numeric',
+          h('input',{type:'text',className:'text-input form-control form-control-sm bt-threshold',inputMode:'numeric',
             value:spec.threshold,maxLength:3,onChange:e=>edit({threshold:e.target.value})}),'%'),
         option('all',t('Require all tags','Exiger tous les tags')),
         option('descendants',t('Include subtags','Inclure les sous-tags')),
-        h('select',{className:'form-control form-control-sm','aria-label':t('Ranking','Classement'),
+        h('select',{className:'btn-secondary form-control form-control-sm','aria-label':t('Ranking','Classement'),
           value:spec.order,onChange:e=>edit({order:e.target.value})},
           h('option',{value:'DESC'},t('Relevance → size ↓','Pertinence → taille ↓')),
           h('option',{value:'ASC'},t('Relevance → size ↑','Pertinence → taille ↑')),
@@ -844,7 +844,7 @@
       paired?h(R.Fragment,null,
         button(t('Sync now','Synchroniser'),()=>run(),'now'),
         button(visible?t('Hide code','Masquer le code'):t('Show code','Afficher le code'),()=>reveal(!visible),'reveal'),
-        visible&&h('input',{readOnly:true,className:'form-control bt-code',value:paired.code,onClick:e=>e.target.select(),'aria-label':t('Private pairing code','Code privé')}),
+        visible&&h('input',{readOnly:true,className:'text-input form-control bt-code',value:paired.code,onClick:e=>e.target.select(),'aria-label':t('Private pairing code','Code privé')}),
         status==='conflict'&&['pull','push'].map(mode=>h('span',{key:mode},button(mode==='pull'?t('Use server version','Garder le serveur'):t('Use this device','Garder cet appareil'),()=>{
           if(confirm(t('Overwrite the other version?','Remplacer l’autre version ?')))run(mode);
         },mode))),
@@ -859,7 +859,7 @@
         },'disconnect')):
       h(R.Fragment,null,
         button(t('Enable sync','Activer la synchro'),()=>run('create',Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')),'enable'),
-        h('input',{className:'form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
+        h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
         button(t('Pair','Associer'),()=>{
           if(entry&&(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?'))))run('join',entry);
         },'join')),
@@ -971,7 +971,7 @@
             if(!name||(name!==x.name&&nameTaken(name,items,t,x.id)))return warn(t('Choose a unique name','Choisis un nom unique'));
             replace({...editing,name});filter('');
           }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
-            h('label',{key:k},label,h('input',{className:'form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
+            h('label',{key:k},label,h('input',{className:'text-input form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
     return h('main',{className:'container bt-library'},
@@ -981,7 +981,7 @@
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
       h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:base+'/scenes'},t('Scenes','Scènes')),
-        h('select',{className:'form-control form-control-sm',value:folder,onChange:e=>filter(e.target.value)},
+        h('select',{className:'btn-secondary form-control form-control-sm',value:folder,onChange:e=>filter(e.target.value)},
           h('option',{value:''},t('All folders','Tous les dossiers')),h('option',{value:'*'},t('Favorites','Favoris')),
           ...[...new Set(items.map(x=>x.folder).filter(Boolean))].map(v=>h('option',{key:v,value:'/'+v},v))),
         btn(t('Export JSON','Exporter JSON'),exportFile,{disabled:!items.length}),
@@ -1248,7 +1248,7 @@
           h('small',null,t('Opening a collection replaces the current filters. Exit restores them.',
             'Ouvrir une collection remplace les filtres actuels. Quitter les rétablit.')),
           h('label',null,t('Auto refresh','Actualisation'),
-            h('select',{value:minutes,className:'form-control form-control-sm',onChange:e=>{
+            h('select',{value:minutes,className:'btn-secondary form-control form-control-sm',onChange:e=>{
               const n=Number(e.target.value);frequency(n);write(localStorage,'interval',n);
             }},...[1,5,15,30].map(n=>h('option',{key:n,value:n},n+' min'))))),
         h('div',{className:'bt-recipes'},...templates.map(p=>h('button',{key:p.id,type:'button',
@@ -1262,7 +1262,7 @@
           h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
           condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
           condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
-          h('input',{className:'form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),
+          h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),
             value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
               if(e.key==='Enter'){e.preventDefault();saveCollection();}
             }}),
@@ -1312,11 +1312,11 @@
     function button(label,action,selected=false,classes='') {
       return h('button',{type:'button',className:'btn btn-sm '+(selected?'btn-primary':'btn-secondary')+' '+classes,onClick:action},label);
     }
-    const input=(key,title)=>h('input',{className:'form-control form-control-sm',inputMode:'decimal',
+    const input=(key,title)=>h('input',{className:'text-input form-control form-control-sm',inputMode:'decimal',
       value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
     function ageUI() {
-      const field=(key,label)=>h('input',{className:'form-control form-control-sm',inputMode:'numeric',maxLength:3,
+      const field=(key,label)=>h('input',{className:'text-input form-control form-control-sm',inputMode:'numeric',maxLength:3,
         value:draft.age?.[key]||'',placeholder:label,'aria-label':t('Performer age ','Âge du performer ')+label,'data-age':key,
         onChange:e=>set({...draft,age:{min:'',max:'',...draft.age,[key]:e.target.value}})});
       return h('span',{className:'bt-range',title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
@@ -1362,13 +1362,13 @@
               active?.draft.unit===unit&&active.draft.min===min&&active.draft.max===max)),
           h('span',{className:'bt-range',title:t('Sum of indexed video files, inclusive bounds','Somme des fichiers vidéo indexés, bornes incluses')},
             draft.exclusive&&h('span',null,'>'),input('min','Minimum'),input('max','Maximum'),
-            h('select',{className:'form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
+            h('select',{className:'btn-secondary form-control form-control-sm','aria-label':t('Unit','Unité'),value:draft.unit,
               onChange:e=>set({...draft,unit:Number(e.target.value),exclusive:false})},labels.map((l,i)=>h('option',{key:i,value:i},l))),
             h('button',{className:'btn btn-sm btn-primary',type:'submit'},t('Apply','Appliquer')),
             (draft.min||draft.max)&&button(t('Clear','Effacer'),()=>part({min:'',max:'',exclusive:false})))),
         row(t('Added','Ajout'),
           ...[1,7,30].map(days=>button(days===1?t('Today','Aujourd’hui'):days+t(' days',' jours'),()=>added({days}),period===days)),
-          h('select',{className:'form-control form-control-sm','aria-label':t('Added','Ajout'),
+          h('select',{className:'btn-secondary form-control form-control-sm','aria-label':t('Added','Ajout'),
             value:calendar?'calendar':monthly?'month':period||(current?'custom':''),onChange:e=>{
               const v=e.target.value;
               if(v==='calendar') open(true);
@@ -1383,7 +1383,7 @@
             ...[7,30,90].map(n=>h('option',{key:n,value:n},t('Added · Last '+n+' days','Ajout · '+n+' derniers jours')))),
           calendar&&h('div',{className:'bt-row bt-calendar'},
             ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
-              h('label',{key:label},label,h('input',{type:'date',className:'form-control form-control-sm',value:val,
+              h('label',{key:label},label,h('input',{type:'date',className:'text-input form-control form-control-sm',value:val,
                 min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value)}))),
             button(t('Apply dates','Valider les dates'),calendarApply,true),
             button(t('Cancel','Annuler'),()=>{open(false);warn('');}))),
@@ -1396,7 +1396,7 @@
             button(p.name,()=>restore(p)),h('button',{type:'button',className:'btn btn-sm btn-secondary',
               'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(saved=>saved.filter(x=>x.name!==p.name))},'×'))),
           h('div',{className:'bt-save'},
-            h('input',{className:'form-control form-control-sm',value:name,maxLength:40,
+            h('input',{className:'text-input form-control form-control-sm',value:name,maxLength:40,
               placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
             button(t('☆ Save','☆ Enregistrer'),savePreset))));

@@ -413,6 +413,8 @@ test('page size defaults to 25, -1 returns all, and unknown sizes count only wit
  assert.equal(select(rows,{},{per_page:-1}).ids.length,30);
  assert.equal(select(rows,{tags:ranking()},{},tags).unknown,0);
  assert.equal(select(rows,{lo:0n},{}).unknown,1);
+ const aged=[{id:'1',ages:[30]},{id:'2',ages:[]},{id:'3'},{id:'4',ages:[20]}];
+ assert.deepEqual([{age:{lo:25}},{}].map(range=>{const r=select(aged,range,{});return [r.count,r.ageless];}),[[1,2],[4,0]]);
  assert.equal(select(rows,{hi:5n},{}).count,29);
 });
 test('sizes that a number cannot hold exactly are unknown, except as text',()=>{

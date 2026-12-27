@@ -173,6 +173,7 @@
     const textBox=(value,fn,label,cls='')=>h('input',{className:'form-control form-control-sm text-input '+cls,value,placeholder:label,'aria-label':label,onChange:e=>fn(e.target.value)});
     const panel=(...parts)=>h('div',{className:'btm-box'},...parts);
     const options=(tags,label)=>[['',label],...tags.map(t=>[t.id,t.name])];
+    const empty=(text,list)=>!list.length&&h('small',null,text);
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
     const brief=names=>names.slice(0,5).join(', ')+(names.length>5?' +'+(names.length-5):'');
     const unsafe=names=>Object.assign(Error('unsafe'),{names});
@@ -342,7 +343,7 @@
           h('small',null,t('To undo: Better Filter → History','Pour annuler : Better Filter → Historique'))));
     }
     function Manager({t,items,view,go}){
-      const [tags,setTags]=R.useState([]),[progress,tick]=R.useState('…'),[refresh,reload]=R.useState(0);
+      const [tags,setTags]=R.useState([]),[progress,tick]=R.useState(()=>t('Loading…','Chargement…')),[refresh,reload]=R.useState(0);
       const [summary,overview]=R.useState(null),[query,search]=R.useState(''),[issue,filter]=R.useState('all');
       const [limit,more]=R.useState(40),[rare,threshold]=R.useState(()=>read(localStorage,'rare',3));
       const [selection,mark]=R.useState([]),[action,choose]=R.useState('favorite'),[value,enter]=R.useState('');
@@ -363,7 +364,7 @@
       const names={overview:t('Overview','Vue d’ensemble'),tags:t('Tags','Étiquettes'),clean:t('Cleanup','Nettoyage'),
         duplicates:t('Duplicates','Doublons'),tree:t('Hierarchy','Hiérarchie'),stats:t('Statistics','Statistiques'),history:t('History','Historique')};
       R.useEffect(()=>{
-        let live=true;fail(false);tick('…');
+        let live=true;fail(false);tick(t('Loading…','Chargement…'));
         (async()=>{
           const result=await getTags(false,(n,total)=>{if(live)tick(n+' / '+total);return live;});
           if(!live)return;
@@ -397,6 +398,7 @@
       const filtered=tags.filter(x=>found(x)&&issues[issue][1](x));
       if(sort==='count')filtered.sort((a,b)=>b.scene_count-a.scene_count);
       if(sort==='new')filtered.sort((a,b)=>b.created_at.localeCompare(a.created_at));
+      const nothing=list=>empty(t('No results','Aucun résultat'),list);
       const tagName=id=>map.get(id)?.name||'#'+id;
       function pickView(name,filterKey='all'){
         if(working||plan)return;
@@ -535,7 +537,7 @@
             chosen.length===2&&btn(t('Compare / merge','Comparer / fusionner'),()=>inspect(...chosen),'btm-compare',working),
             h('a',{href:base+'/tags/new',className:'btn btn-sm btn-secondary'},t('New tag','Nouvelle étiquette'))),
           action==='delete'&&h('small',null,t('Only unattached tags without hierarchy or local references.','Uniquement sans association, hiérarchie ou référence locale.')),
-          comparisonBox(),...filtered.slice(0,limit).map(x=>tagRow(x,true)),loadMore(filtered));
+          comparisonBox(),nothing(filtered),...filtered.slice(0,limit).map(x=>tagRow(x,true)),loadMore(filtered));
       }
       function loadMore(list){
         return list.length>limit&&btn(t('Show more','Afficher plus')+' ('+(list.length-limit)+')',()=>more(limit+40));
@@ -547,7 +549,7 @@
         return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+t('possible pairs','paires possibles')),
           btn(t('Reset ignored','Réafficher les paires ignorées'),()=>{skip([]);ignore([]);write(localStorage,'ignored',[]);})),
           h('small',null,t('Heuristic scores, not probabilities. Only merge after reviewing the pair.','Scores indicatifs. Vérifie chaque paire avant de fusionner.')),
-          comparisonBox(),...list.slice(0,limit).map(p=>h('div',{key:p.key,className:'btm-line'},
+          comparisonBox(),nothing(list),...list.slice(0,limit).map(p=>h('div',{key:p.key,className:'btm-line'},
             h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
             btn(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
             btn(t('Ignore','Ignorer'),()=>skip([...skipped,p.key])),
@@ -571,7 +573,7 @@
           btn(t('Remove parent','Retirer un parent'),()=>prepare(selection,'detach',target),'',!selection.length||!target)),
           h('small',null,t('Drop onto a parent to add a link. Other parents are preserved. Each tag appears once. Click Σ to count the branch.',
             'Dépose sur un parent pour ajouter un lien. Les autres parents sont conservés. Chaque tag apparaît une fois. Clique sur Σ pour compter la branche.')),
-          ...visible.slice(0,limit).map(({x,level})=>h('div',{key:x.id,className:'btm-line',draggable:true,
+          nothing(visible),...visible.slice(0,limit).map(({x,level})=>h('div',{key:x.id,className:'btm-line',draggable:true,
             style:{paddingLeft:Math.min(level,6)+'rem'},onDragStart:e=>{dragging(x.id);e.dataTransfer.setData('text/plain',x.id);},
             onDragEnd:()=>dragging(''),onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();if(drag)prepare([drag],'parent',x.id);dragging('');}},
             h('input',{type:'checkbox',checked:selection.includes(x.id),'aria-label':x.name,onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
@@ -598,7 +600,7 @@
       function history(){
         const list=readHistory(),restored=new Set(list.filter(x=>x.of&&x.changes.every(c=>c.applied)).map(x=>x.of));
         return panel(row(h('strong',null,t('Last 20 operations on this browser','20 dernières opérations sur ce navigateur')),btn('JSON',()=>download('history',list))),
-          ...list.map(op=>h('div',{className:'btm-line',key:op.key},h('span',null,new Date(op.at).toLocaleString(fr?'fr':'en')+' · '+kindName(t,op.kind)+' · '+
+          empty(t('No operation yet','Aucune opération pour le moment'),list),...list.map(op=>h('div',{className:'btm-line',key:op.key},h('span',null,new Date(op.at).toLocaleString(fr?'fr':'en')+' · '+kindName(t,op.kind)+' · '+
             op.changes.filter(x=>x.applied).length+' / '+op.changes.length),
             btn('JSON',()=>download('backup-'+op.at,op)),
             restored.has(op.key)?h('small',null,t('Restored','Restaurée')):op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
@@ -627,8 +629,9 @@
         row(...Object.entries(names).map(([key,label])=>h('button',{key,type:'button',className:'btn btn-sm btm-'+key+' '+(view===key?'btn-primary':'btn-secondary'),
           disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
           btn(t('Refresh','Actualiser'),()=>{measure(null);compare(null);mark([]);reload(n=>n+1);},'',working||!!plan)),
-        error&&h('p',{role:'alert'},t('Some counts unavailable. Refresh to retry.','Certains compteurs sont indisponibles. Actualise pour réessayer.')),
-        report,progress?h('p',{role:'status'},progress):h('fieldset',{disabled:working&&view!=='stats'||!!plan},
+        error&&h('p',{role:'alert'},tags.length?t('Some counts unavailable. Refresh to retry.','Certains compteurs sont indisponibles. Actualise pour réessayer.'):
+          t('Tags could not be loaded. Refresh to retry.','Impossible de charger les étiquettes. Actualise pour réessayer.')),
+        report,progress?h('p',{role:'status'},progress):(!error||tags.length>0||view==='history')&&h('fieldset',{disabled:working&&view!=='stats'||!!plan},
           ({overview:dashboard,tags:table,clean:table,duplicates,tree,stats:statistics,history}[view]||dashboard)()));
     }
     return {Manager,SceneEditor};

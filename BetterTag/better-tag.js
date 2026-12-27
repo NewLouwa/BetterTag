@@ -830,7 +830,11 @@
   });
   function Grid() {
     const t=(en,fr)=>french()?fr:en;
-    const [view,go]=R.useState(()=>new URLSearchParams(location.search).get('view')==='collections'?'collections':'overview');
+    const {search}=api.libraries.ReactRouterDOM.useLocation();
+    const wanted=new URLSearchParams(search).get('view')==='collections';
+    const [view,go]=R.useState(wanted?'collections':'overview');
+    // The router keeps this page mounted when only the address parameter changes.
+    R.useEffect(()=>go(v=>wanted?'collections':v==='collections'?'overview':v),[wanted]);
     const [items,setItems]=R.useState(()=>list('collections'));
     const [folder,filter]=R.useState('');
     const [error,warn]=R.useState('');

@@ -74,6 +74,15 @@
     return {count:rows.length,studios:studios.size,people:people.size,played,bytes,missing,seconds,quality,months,
       related:[...other].sort((a,b)=>b[1]-a[1]).slice(0,12)};
   }
+  // Tells whether a name or alias belongs to a tag other than the given one.
+  function nameIndex(tags){
+    const owners=new Map();
+    for(const x of tags)for(const s of [x.name,...x.aliases]){
+      const k=norm(s);
+      if(owners.has(k))owners.get(k).add(x.id);else owners.set(k,new Set([x.id]));
+    }
+    return (name,id)=>{const set=owners.get(norm(name));return !!set&&(set.size>1||!set.has(id));};
+  }
   // Names of the collections and shortcuts that use a tag.
   function tagRefs(items,id){
     return items.filter(x=>{
@@ -87,7 +96,7 @@
       return visit(x.native);
     }).map(x=>x.name);
   }
-  if(typeof window==='undefined'){module.exports={tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  if(typeof window==='undefined'){module.exports={nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
@@ -373,7 +382,7 @@
               1,all.size+t(' scenes after merging. Destination image and custom fields take priority.',
                 ' scènes après fusion. Image et champs personnalisés de la cible prioritaires.'));
           }
-          const changes=[],names=new Set();
+          const changes=[],names=new Set(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
           for(const id of list){
             const x=map.get(id);
             if(!x)throw Error('stale');
@@ -392,11 +401,11 @@
               patch={parent_ids:mode==='parent'?sorted([...before.parent_ids,v]):before.parent_ids.filter(p=>p!==v)};
             }else if(mode==='rename'){
               const name=v.split('{name}').join(x.name).trim();
-              if(!name||names.has(norm(name))||tags.some(y=>y.id!==id&&[y.name,...y.aliases].map(norm).includes(norm(name))))throw Error('invalid');
+              if(!name||names.has(norm(name))||taken(name,id))throw Error('invalid');
               names.add(norm(name));patch={name};
             }else if(mode==='alias'){
               const alias=v.split('{name}').join(x.name).trim();
-              if(!alias||names.has(norm(alias))||tags.some(y=>[y.name,...y.aliases].map(norm).includes(norm(alias))))throw Error('invalid');
+              if(!alias||names.has(norm(alias))||taken(alias))throw Error('invalid');
               names.add(norm(alias));patch={aliases:sorted([...before.aliases,alias])};
             }else if(mode==='description')patch={description:v};
             else throw Error('invalid');

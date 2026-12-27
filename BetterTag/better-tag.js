@@ -440,9 +440,11 @@
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
   }
   function librarySize(bytes,fr) {
-    const unit=bytes>=1e12?4:bytes>=1e9?3:bytes>=1e6?2:bytes>=1000?1:0;
+    // The unit follows the rounded value, so 999,999,999 bytes read 1 GB and not 1,000 MB.
+    let value=bytes,unit=0;
+    while(unit<4&&Math.round(value*100)>=100000){value/=1000;unit++;}
     const label=(fr?['o','ko','Mo','Go','To']:['B','kB','MB','GB','TB'])[unit];
-    return (bytes/1000**unit).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
+    return value.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
     module.exports={list,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};

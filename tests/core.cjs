@@ -194,6 +194,8 @@ test('collection size uses readable units',()=>{
  assert.equal(librarySize(12500,true),'12,5 ko');
  assert.equal(librarySize(7,false),'7 B');
  assert.equal(librarySize(1450000000,false),'1.45 GB');
+ for(const [bytes,text] of [[999,'999 B'],[1000,'1 kB'],[999999,'1 MB'],[999994999,'999.99 MB'],[999995000,'1 GB'],[999999999,'1 GB'],[999999999999,'1 TB'],[1500000000000,'1.5 TB'],[2e15,'2,000 TB']])
+   assert.equal(librarySize(bytes,false),text);
 });
 const {videoRules}=require('../BetterTag/better-tag.js');
 test('all positive video conditions must hold on the same file, exclusions cover all versions',()=>{

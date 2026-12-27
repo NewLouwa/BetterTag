@@ -866,7 +866,7 @@
         },'disconnect')):
       h(R.Fragment,null,
         button(t('Enable sync','Activer la synchro'),()=>run('create',hex(crypto.getRandomValues(new Uint8Array(32)))),'enable'),
-        h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
+        h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),'aria-label':t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
         button(t('Pair','Associer'),()=>{
           if(entry&&(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?'))))run('join',entry);
         },'join')),
@@ -972,7 +972,7 @@
         onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();move(drag.current,index);drag.current=null;},onDragEnd:()=>drag.current=null},
         cover&&h('img',{loading:'lazy',src:base+'/scene/'+cover+'/screenshot',alt:''}),
         h('div',{className:'bt-grid-body'},
-          h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite','Favori'),'aria-pressed':!!x.star}),h('strong',null,x.name)),
+          h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite ','Favori ')+x.name,'aria-pressed':!!x.star}),h('h3',{className:'h6 mb-0 font-weight-bold'},x.name)),
           x.folder&&h('small',null,x.folder),x.description&&h('div',null,x.description),
           data?h(R.Fragment,null,h('span',null,data.count+t(' scenes · ',' scènes · ')+librarySize(data.bytes,french())+(data.unknown?' + ?':'')),
             h('small',null,t('Last result ','Dernier résultat ')+new Date(data.at).toLocaleString(french()?'fr':'en')),
@@ -1006,7 +1006,7 @@
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
       h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:base+'/scenes'},t('Scenes','Scènes')),
-        h('select',{className:'btn-secondary form-control form-control-sm',value:folder,onChange:e=>filter(e.target.value)},
+        h('select',{id:'bt-folder',className:'btn-secondary form-control form-control-sm','aria-label':t('Folder','Dossier'),value:folder,onChange:e=>filter(e.target.value)},
           h('option',{value:''},t('All folders','Tous les dossiers')),h('option',{value:'*'},t('Favorites','Favoris')),
           ...[...new Set(items.map(x=>x.folder).filter(Boolean))].map(v=>h('option',{key:v,value:'/'+v},v))),
         btn(t('Export JSON','Exporter JSON'),exportFile,{disabled:!items.length}),
@@ -1285,7 +1285,7 @@
           h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
           condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
           condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
-          h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),
+          h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),'aria-label':t('Collection name','Nom de la collection'),
             value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
               if(e.key==='Enter'){e.preventDefault();saveCollection();}
             }}),

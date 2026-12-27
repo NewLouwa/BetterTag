@@ -994,7 +994,7 @@
             replace({...editing,name});filter('');
           }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
             h('label',{key:k},label,h('input',{className:'text-input form-control',autoFocus:k==='name',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
-            h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
+            h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>{edit(null);warn('');}))));
     }
     return h('main',{className:'container bt-library',lang:french()?'fr':'en'},
       h('h2',null,'Better Filter'),h(LibraryLinks,{collections:view==='collections',

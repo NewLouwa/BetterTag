@@ -152,6 +152,7 @@
     const panel=(...parts)=>h('div',{className:'btm-box'},...parts);
     const options=(tags,label)=>[['',label],...tags.map(t=>[t.id,t.name])];
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
+    const side=(text,data)=>text??JSON.stringify(data);
     const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return read(localStorage,'operations',[]);}
     function journal(op){
@@ -210,7 +211,8 @@
         preview({kind,changes:edits,total,detail});
       }
       function restore(op){
-        const changes=op.changes.filter(x=>x.done).map(c=>({...c,before:c.after,after:c.before,stamp:c.done,done:null}));
+        const changes=op.changes.filter(x=>x.done).map(c=>({...c,before:c.after,after:c.before,from:c.to,to:c.from,
+          summary:null,stamp:c.done,done:null,applied:false}));
         propose(op.kind,changes,changes.length,t('Restore previous values','Restaurer les valeurs précédentes'));
       }
       const irreversible=['delete','merge'].includes(plan?.kind);
@@ -246,7 +248,7 @@
           irreversible&&h('p',{className:'text-warning'},t('Permanent. JSON metadata cannot restore IDs, images or links. Back up Stash first.',
             'Définitif. Le JSON ne restaure ni les identifiants, ni les images, ni les liens. Sauvegarde Stash avant de continuer.')),
           h('div',{className:'btm-scroll'},...plan.changes.map(c=>h('p',{key:c.id},h('b',null,c.label),' · ',
-            c.summary||JSON.stringify(c.before)+' → '+JSON.stringify(c.after)))),
+            c.summary||side(c.from,c.before)+' → '+side(c.to,c.after)))),
           row(btn(t('Apply changes','Appliquer les modifications'),commit,'btm-commit btn-primary',working),
             btn(t('Cancel','Annuler'),()=>preview(null),'btm-cancel',working))));
       return {run,propose,report,working,restore,say,plan,preview};
@@ -265,7 +267,7 @@
         const render=values=>values.map(id=>names.get(id)||id).join(', ')||'—';
         const changes=rows.map(s=>{
           const before=ids(s.tags),after=sceneTags(before,mode,mode==='remove'?[from,...extra]:from,mode==='add'?[to,...extra]:to);
-          return {...change(s,{tag_ids:before},{tag_ids:after}),summary:render(before)+' → '+render(after)};
+          return {...change(s,{tag_ids:before},{tag_ids:after}),from:render(before),to:render(after)};
         });
         a.propose('scene',changes,rows.length);
       });}
@@ -396,8 +398,8 @@
             }else if(mode==='description')patch={description:v};
             else throw Error('invalid');
             const old=pick(before,Object.keys(patch));
-            changes.push({...change(x,old,patch),summary:mode==='parent'||mode==='detach'?
-              old.parent_ids.map(tagName).join(', ')+' → '+patch.parent_ids.map(tagName).join(', '):null});
+            const parents=o=>o.parent_ids?.map(tagName).join(', ')||(o.parent_ids?'—':undefined);
+            changes.push({...change(x,old,patch),from:parents(old),to:parents(patch)});
           }
           propose(mode==='delete'?'delete':'tag',changes,list.length,mode);
         });

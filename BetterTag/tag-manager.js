@@ -88,6 +88,11 @@
     }
     return (name,id)=>{const set=owners.get(norm(name));return !!set&&(set.size>1||!set.has(id));};
   }
+  // Edited values as readable text, also for history entries that only hold ids.
+  function readable(values){
+    return Object.entries(values).map(([k,v])=>k==='favorite'?(v?'★':'☆'):
+      (Array.isArray(v)?v.map(x=>k.endsWith('_ids')?'#'+x:x).join(', '):v)||'—').join(' · ');
+  }
   // Names of the collections and shortcuts that use a tag.
   function tagRefs(items,id){
     return items.filter(x=>{
@@ -101,7 +106,7 @@
       return visit(x.native);
     }).map(x=>x.name);
   }
-  if(typeof window==='undefined'){module.exports={norm,csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  if(typeof window==='undefined'){module.exports={norm,csvCell,readable,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
     french=()=>localStorage.getItem('betterTag.lang')==='fr',directory,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
@@ -171,7 +176,8 @@
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
     const brief=names=>names.slice(0,5).join(', ')+(names.length>5?' +'+(names.length-5):'');
     const unsafe=names=>Object.assign(Error('unsafe'),{names});
-    const side=(text,data)=>text??JSON.stringify(data);
+    const side=(text,data)=>text??readable(data);
+    const kindName=(t,kind)=>({tag:t('Tags','Étiquettes'),scene:t('Scenes','Scènes'),merge:t('Merge','Fusion'),delete:t('Deletion','Suppression')})[kind]||kind;
     const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
     function journal(op){
@@ -287,8 +293,8 @@
       const report=h('div',{className:'btm-report'},
         notice&&h('p',{role:'status',ref:note,tabIndex:-1},notice),
         working&&btn(t('Stop after current item','Arrêter après cet élément'),()=>stop.current=true),
-        plan&&h('div',{className:'btm-box',ref:box,tabIndex:-1,role:'group','aria-label':t('Preview','Aperçu')},h('strong',null,t('Preview','Aperçu')+' · '+plan.changes.length+' / '+plan.total+' · '+plan.kind),
-          h('p',null,plan.detail),
+        plan&&h('div',{className:'btm-box',ref:box,tabIndex:-1,role:'group','aria-label':t('Preview','Aperçu')},h('strong',null,t('Preview','Aperçu')+' · '+plan.changes.length+' / '+plan.total+' · '+kindName(t,plan.kind)),
+          plan.detail&&h('p',null,plan.detail),
           irreversible&&h('p',{className:'text-warning'},t('Permanent. JSON metadata cannot restore IDs, images or links. Back up Stash first.',
             'Définitif. Le JSON ne restaure ni les identifiants, ni les images, ni les liens. Sauvegarde Stash avant de continuer.')),
           h('div',{className:'btm-scroll'},...plan.changes.map(c=>h('p',{key:c.id},h('b',null,c.label),' · ',
@@ -383,6 +389,9 @@
         number:[t('Numeric names','Noms numériques'),x=>/^\d+$/.test(x.name)],long:[t('Long names (>60)','Noms longs (>60)'),x=>x.name.length>60],
         cycle:[t('Cycles','Cycles'),graph.cycle],redundant:[t('Redundant parents','Parents redondants'),graph.redundant]
       };
+      const modes=[['favorite',t('Favorite','Favori')],['unfavorite',t('Unfavorite','Retirer des favoris')],['rename',t('Rename','Renommer')],
+        ['alias',t('Add alias','Ajouter un alias')],['description','Description'],['parent',t('Add parent','Ajouter un parent')],
+        ['detach',t('Remove parent','Retirer un parent')],['merge',t('Merge selected','Fusionner la sélection')],['delete',t('Delete unused','Supprimer les inutilisées')]];
       const found=x=>[x.name,...x.aliases].some(s=>norm(s).includes(norm(query)));
       const filtered=tags.filter(x=>found(x)&&issues[issue][1](x));
       if(sort==='count')filtered.sort((a,b)=>b.scene_count-a.scene_count);
@@ -473,7 +482,7 @@
           }
           if(refused.length&&!changes.length)throw unsafe(refused);
           propose(mode==='delete'?'delete':'tag',changes,list.length,refused.length?
-            t('Skipped, still linked or used by a saved rule: ','Ignorées, encore liées ou utilisées par une règle enregistrée : ')+brief(refused):mode);
+            t('Skipped, still linked or used by a saved rule: ','Ignorées, encore liées ou utilisées par une règle enregistrée : ')+brief(refused):modes.find(m=>m[0]===mode)[1]);
         });
       }
       function inspect(a,b){
@@ -510,9 +519,6 @@
       function table(){
         const chosen=tags.filter(x=>selection.includes(x.id));
         const list=chosen.length?chosen:filtered;
-        const modes=[['favorite',t('Favorite','Favori')],['unfavorite',t('Unfavorite','Retirer des favoris')],['rename',t('Rename','Renommer')],
-          ['alias',t('Add alias','Ajouter un alias')],['description','Description'],['parent',t('Add parent','Ajouter un parent')],
-          ['detach',t('Remove parent','Retirer un parent')],['merge',t('Merge selected','Fusionner la sélection')],['delete',t('Delete unused','Supprimer les inutilisées')]];
         return panel(row(textBox(query,v=>{search(v);mark([]);compare(null);},t('Name or alias','Nom ou alias'),'btm-search'),
           select(issue,v=>{filter(v);mark([]);},Object.entries(issues).map(([k,[label,fn]])=>[k,label+' ('+tags.filter(fn).length+')']),t('Filter','Filtre'),'btm-filter'),
           issue==='rare'&&h('input',{type:'number',min:1,value:rare,className:'form-control form-control-sm text-input','aria-label':t('Fewer scenes than','Moins de scènes que'),onChange:e=>{const n=Math.max(1,Number(e.target.value));threshold(n);write(localStorage,'rare',n);}}),
@@ -591,8 +597,8 @@
       function history(){
         const list=readHistory(),restored=new Set(list.filter(x=>x.of&&x.changes.every(c=>c.applied)).map(x=>x.of));
         return panel(row(h('strong',null,t('Last 20 operations on this browser','20 dernières opérations sur ce navigateur')),btn('JSON',()=>download('history',list))),
-          ...list.map(op=>h('div',{className:'btm-line',key:op.key},new Date(op.at).toLocaleString(),op.kind,
-            op.changes.filter(x=>x.applied).length+' / '+op.changes.length,
+          ...list.map(op=>h('div',{className:'btm-line',key:op.key},h('span',null,new Date(op.at).toLocaleString(fr?'fr':'en')+' · '+kindName(t,op.kind)+' · '+
+            op.changes.filter(x=>x.applied).length+' / '+op.changes.length),
             btn('JSON',()=>download('backup-'+op.at,op)),
             restored.has(op.key)?h('small',null,t('Restored','Restaurée')):op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
             h('small',null,t('No automatic restore','Sans restauration automatique')))));

@@ -84,3 +84,11 @@ test('CSV cells never start a formula, also when a spreadsheet splits on semicol
  for(const text of ['a=b','well-known','x - y','a; b',''])assert.equal(cell(text),'"'+text+'"');
  assert.equal(cell(null),'""');assert.equal(cell(0),'"0"');assert.equal(cell('say "hi"'),'"say ""hi"""');
 });
+test('edited values read as text, not as stored data',()=>{
+ const {readable}=manager;
+ assert.equal(readable({favorite:false})+' → '+readable({favorite:true}),'☆ → ★');
+ assert.equal(readable({name:'Drone'}),'Drone');
+ assert.equal(readable({aliases:['Lake','Pond']}),'Lake, Pond');
+ assert.equal(readable({tag_ids:['12','7']}),'#12, #7');
+ for(const none of [{aliases:[]},{description:''},{parent_ids:[]}])assert.equal(readable(none),'—');
+});

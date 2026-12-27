@@ -4,6 +4,7 @@
 /* Room for the arrow that Stash draws in every select. */
 :is(.bt-size,.bt-library) select.form-control { padding-right:1.1rem }
 .bt-calendar input { color-scheme:dark }
+:is(.bt-size,.bt-library) input::placeholder { color:inherit; opacity:.7 }
 .bt-size strong { font-size:.9rem; margin-right:.25rem }
 .bt-head-end { display:flex; gap:.4rem; margin-left:auto }
 .bt-size [role=alert] { width:100%; color:var(--warning,#ffc107) }

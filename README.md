@@ -68,7 +68,7 @@ Open **Better Filter → Duplicates → Compare**. Review the source, destinatio
 | A collection looks stale | Reopen it. Periodic refresh pauses while the tab is hidden or cards are selected. |
 | Device pairing is unavailable | Use HTTPS or localhost. Sync is optional and covers collections only. JSON transfer also works. |
 
-The interface starts in English. Click **FR** in Scenes to switch this browser to French. The [user guide](docs/guide.md) covers tag weights, hierarchy, sync and test procedures.
+The interface starts in English. Click **FR** in Scenes or on a Better Filter page to switch this browser to French. The [user guide](docs/guide.md) covers tag weights, hierarchy, sync and test procedures.
 
 ## License
 

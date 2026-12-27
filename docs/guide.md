@@ -16,21 +16,21 @@ Better Filter replaces the Tags menu entry. Open **Management** for the dashboar
 - Duplicates uses case, accents, punctuation, simple English plurals, aliases and a small set of variants and translations. Scores are heuristic. Review direct scene overlap, aliases and hierarchy before merging. Ignore suggestions temporarily or hide them in this browser. You can also compare two arbitrary tags or merge a selection into an explicit destination. Native merge turns source names into aliases.
 - In Hierarchy, drop a tag onto a parent to add a link, or use the selection controls to add or remove parents. Existing parents remain. A multi-parent tag is displayed once with all parent names. Σ counts scenes including descendants on demand. The scene link lists direct matches.
 - Statistics reads direct matches on demand. It counts unique indexed files for size, duration and resolution. Charts cover associated tags and new scenes by month. Watch percentage uses the shared Stash play count.
-- From Scenes, select cards, open **Edit tags** and preview an addition, removal or replacement. Other tags stay in place. Operations write one item at a time with a pause every ten items. Stop prevents later changes. Earlier changes remain.
+- From Scenes, select cards, open **Edit tags** and preview an addition, removal or replacement. To add or remove several tags at once, choose one under **+ Another tag** and press **+** for the next. Other tags stay in place. Operations write one item at a time with a pause every ten items. Stop prevents later changes. Earlier changes remain.
 
 ### Before editing
 
 All edits need a preview and confirmation. Stash has no atomic comparison across an entire batch. Avoid concurrent editors. A detected change stops the batch. **History** stores the last 20 operations locally in this browser, including private metadata. Restore reviews successful tag edits and scene associations and checks their current values and update timestamps. Reload after network errors and check Stash before retrying. Browser storage limits apply.
 
-**Merges and deletions are permanent. Back up Stash first.** A JSON snapshot is downloaded before the first write. It cannot restore original IDs, images or every relationship. Merge keeps destination image and custom fields. Source tags with parents or children are blocked. Only unlinked tags without hierarchy can be deleted here. Local Better Filter collection and shortcut references are checked, but other browsers, external tools and native saved searches cannot all be checked. Review those separately. No background process edits tags or media.
+**Merges and deletions are permanent. Back up Stash first.** A JSON snapshot is downloaded before the first write. It cannot restore original IDs, images or every relationship. Merge keeps destination image and custom fields. Source tags with parents or children are blocked. Only unlinked tags without hierarchy can be deleted here. The others in the selection are skipped and named in the preview. Local Better Filter collection and shortcut references are checked, but other browsers, external tools and native saved searches cannot all be checked. Review those separately. No background process edits tags or media.
 
 ## Collection library
 
-Open **Better Filter → Collections** from the category menu or **Manage collections** in Scenes. Star a collection, filter by folder, drag to reorder or use arrows. Edit the description or enter the ID of a matching scene for the cover. Random opens one scene from the last result. Chips remove individual active filters.
+Open **Better Filter → Collections** from the category menu or **Manage collections** in Scenes. Star a collection, filter by folder, drag to reorder or use arrows. The arrows move a card among those shown. **Edit** changes the name, folder, description and cover. The cover is the ID of a scene from the last result, any other scene is refused. Random opens one scene from that result. **Delete** removes the collection after confirmation, never its scenes. Chips remove individual active filters.
 
 The grid caches the last open view (including temporary changes), matching IDs across all pages, the sum of known scene sizes and a timestamp in this browser. The first result sets the baseline. Mark new matches seen to replace it. This does not change play history. Closed collections do not run background queries. Browser storage limits apply.
 
-Export JSON transfers rules and presentation metadata between browsers using the same Stash database. It can contain private searches. Only import trusted files. Import adds copies and renames conflicts. Restore undoes the last library edit. Device sync is optional.
+Export JSON transfers rules and presentation metadata between browsers using the same Stash database. It can contain private searches. Only import trusted files. A file with a malformed collection is refused as a whole. Import adds copies and renames conflicts. Restore undoes the last library edit. Device sync is optional.
 
 ## Device sync and tabs
 
@@ -54,15 +54,15 @@ Switching tabs preserves active criteria, and a dot marks the tabs in use. Activ
 - **New, not organized** shows scenes that are not marked as organized, newest added first. It combines with the other criteria, so add a period to limit it. Select it again to remove it.
 - Newest added first selects descending scene creation time. Editing a scene does not change its creation date. The Added menu sets the native creation date criterion for today, the current month or the last 7, 30 or 90 calendar days including today. Selecting a period replaces an existing creation date criterion. Any time removes it. Relative periods advance when the tab becomes visible or within 30 seconds of midnight while open. Choose dates for a fixed inclusive interval. The native Stash criterion may show the following date as the upper boundary because timestamps include the time of day.
 - Grid cards show the scene creation date and combined size. A single read fetches the visible page's dates.
-- Use quick buttons for common periods and sizes. Set size, period, performer age, tag weights and sort, enter a unique name, then select ☆ Save. Click the shortcut to restore it or × to delete it. A shortcut does not store the search or other Stash criteria, and leaves the current ones in place. Create a collection to keep them too. Reset clears every active criterion, preserving search and sort.
+- Use quick buttons for common periods and sizes. Set size, period, performer age, tag weights and sort, enter a unique name, then select ☆ Save. Click the shortcut to restore it or × to delete it after confirmation. A shortcut does not store the search or other Stash criteria, and leaves the current ones in place. A note next to the name field says so when any are active. Create a collection to keep them too. Reset clears every active criterion, preserving search and sort.
 - Select Better Filter to collapse or expand the panel. Shortcuts, language and panel visibility are saved in this browser.
-- FR switches the plugin to French in this browser.
+- **FR**, in the panel and at the top of the Better Filter pages, switches the plugin to French in this browser. **EN** switches back.
 
 ## Performer age
 
 In **Filters**, enter a minimum, a maximum or both under **Performer age**, then choose **Apply age**. Bounds are inclusive whole years and start at 18. Age is calculated on the scene's production date, or its release date if there is no production date. A scene matches when at least one performer is in the range.
 
-Scenes without either date, without a performer or without a known birthdate are left out while the filter is active. Dates limited to a year or month count from their first day, as in Stash. Shortcuts and collections save the age range. This filter requires Stash 0.32 or later.
+Scenes without either date, without a performer or without a known birthdate are left out while the filter is active. The status line counts them as *without known age excluded*. Dates limited to a year or month count from their first day, as in Stash. Shortcuts and collections save the age range. This filter requires Stash 0.32 or later.
 
 ## Scope
 

@@ -68,7 +68,7 @@ Ouvre **Better Filter → Doublons → Comparer**. Vérifie la source, la cible 
 | Les résultats d’une collection semblent anciens | Rouvre-la. L’actualisation périodique se met en pause si l’onglet est masqué ou si des cartes sont sélectionnées. |
 | L’association des appareils est indisponible | Utilise HTTPS ou localhost. La synchronisation facultative concerne les collections. Le transfert JSON reste disponible. |
 
-L’interface démarre en anglais. Clique sur **FR** dans Scènes pour passer ce navigateur en français. Le [guide complet](guide.md) détaille la pondération, la hiérarchie, la synchronisation et les tests.
+L’interface démarre en anglais. Clique sur **FR** dans Scènes ou sur une page Better Filter pour passer ce navigateur en français. Le [guide complet](guide.md) détaille la pondération, la hiérarchie, la synchronisation et les tests.
 
 ## Licence
 

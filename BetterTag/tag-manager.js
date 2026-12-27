@@ -163,9 +163,9 @@
     }
     const btn=(label,onClick,cls='',disabled=false)=>h('button',{type:'button',className:'btn btn-sm btn-secondary '+cls,onClick,disabled},label);
     const row=(...parts)=>h('div',{className:'btm-row'},...parts);
-    const select=(value,fn,options,label,cls='')=>h('select',{className:'form-control form-control-sm '+cls,'aria-label':label,value,onChange:e=>fn(e.target.value)},
+    const select=(value,fn,options,label,cls='')=>h('select',{className:'form-control form-control-sm btn-secondary '+cls,'aria-label':label,value,onChange:e=>fn(e.target.value)},
       ...options.map(([k,v])=>h('option',{key:k,value:k},v)));
-    const textBox=(value,fn,label,cls='')=>h('input',{className:'form-control form-control-sm '+cls,value,placeholder:label,'aria-label':label,onChange:e=>fn(e.target.value)});
+    const textBox=(value,fn,label,cls='')=>h('input',{className:'form-control form-control-sm text-input '+cls,value,placeholder:label,'aria-label':label,onChange:e=>fn(e.target.value)});
     const panel=(...parts)=>h('div',{className:'btm-box'},...parts);
     const options=(tags,label)=>[['',label],...tags.map(t=>[t.id,t.name])];
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
@@ -351,7 +351,7 @@
       const conflicts=R.useMemo(()=>new Set(pairs.filter(p=>p.reason==='alias').flatMap(p=>[p.a.id,p.b.id])),[pairs]);
       const issues={
         all:[t('All tags','Toutes'),()=>true],favorite:[t('Favorites','Favoris'),x=>x.favorite],
-        unused:[t('Unused','Inutilisées'),unused],rare:[t('Fewer scenes than','Moins de scènes que'),x=>x.scene_count<rare],
+        unused:[t('Unused','Inutilisées'),unused],rare:[t('Fewer scenes than ','Moins de scènes que ')+rare,x=>x.scene_count<rare],
         image:[t('No image','Sans image'),x=>!x.image_path||x.image_path.includes('default=true')],
         description:[t('No description','Sans description'),x=>!x.description?.trim()],aliases:[t('No aliases','Sans alias'),x=>!x.aliases.length],
         orphan:[t('No parent','Sans parent'),x=>!x.parents.length],alias:[t('Alias conflicts','Conflits d’alias'),x=>conflicts.has(x.id)],
@@ -484,7 +484,7 @@
           ['detach',t('Remove parent','Retirer un parent')],['merge',t('Merge selected','Fusionner la sélection')],['delete',t('Delete unused','Supprimer les inutilisées')]];
         return panel(row(textBox(query,v=>{search(v);mark([]);compare(null);},t('Name or alias','Nom ou alias'),'btm-search'),
           select(issue,v=>{filter(v);mark([]);},Object.entries(issues).map(([k,[label,fn]])=>[k,label+' ('+tags.filter(fn).length+')']),t('Filter','Filtre'),'btm-filter'),
-          issue==='rare'&&h('input',{type:'number',min:1,value:rare,onChange:e=>{const n=Math.max(1,Number(e.target.value));threshold(n);write(localStorage,'rare',n);}}),
+          issue==='rare'&&h('input',{type:'number',min:1,value:rare,className:'form-control form-control-sm text-input','aria-label':t('Fewer scenes than','Moins de scènes que'),onChange:e=>{const n=Math.max(1,Number(e.target.value));threshold(n);write(localStorage,'rare',n);}}),
           select(sort,v=>{order(v);write(localStorage,'tagSort',v);},[['name','A–Z'],['count',t('Most used','Plus utilisées')],['new',t('Newest','Récentes')]],t('Sort','Tri')),
           btn(t('Select results','Sélectionner les résultats'),()=>mark(filtered.map(x=>x.id))),
           btn(t('Clear','Effacer'),()=>mark([])),btn('CSV',()=>exportTags(list)),btn('JSON',()=>download('tags',list))),

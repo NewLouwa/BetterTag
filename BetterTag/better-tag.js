@@ -1448,7 +1448,12 @@
             ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
               h('label',{key:label},label,h('input',{type:'date',className:'text-input form-control form-control-sm',value:val,
                 min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value),
-                onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();calendarApply();}}}))),
+                onKeyDown:e=>{
+                  if(e.key!=='Enter') return;
+                  e.preventDefault();
+                  pressed.current={button:e.target,row:e.target.closest('.bt-line-body'),to:'select'};
+                  calendarApply();
+                }}))),
             button(t('Apply dates','Valider les dates'),calendarApply,true,'',plain),
             button(t('Cancel','Annuler'),()=>{open(false);warn('');}))),
         row(t('Performer age','Âge du performer'),ageUI()),

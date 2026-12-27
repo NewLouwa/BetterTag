@@ -74,7 +74,20 @@
     return {count:rows.length,studios:studios.size,people:people.size,played,bytes,missing,seconds,quality,months,
       related:[...other].sort((a,b)=>b[1]-a[1]).slice(0,12)};
   }
-  if(typeof window==='undefined'){module.exports={duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  // Names of the collections and shortcuts that use a tag.
+  function tagRefs(items,id){
+    return items.filter(x=>{
+      const used=n=>n?.field==='tag'&&n.value===id||n?.children?.some(used);
+      if(used(x.draft?.logic))return true;
+      if(x.draft?.ranking?.slots?.some(slot=>slot.id===id))return true;
+      function visit(v,inside=false){
+        if(!v||typeof v!=='object')return inside&&String(v)===id;
+        return Object.entries(v).some(([k,o])=>!['label','depth','modifier'].includes(k)&&visit(o,inside||/tags?$/i.test(k)));
+      }
+      return visit(x.native);
+    }).map(x=>x.name);
+  }
+  if(typeof window==='undefined'){module.exports={tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
@@ -121,18 +134,7 @@
       }
       return all;
     }
-    function refs(id){
-      return [...stored('collections'),...stored('presets')].filter(x=>{
-        const used=n=>n?.field==='tag'&&n.value===id||n?.children?.some(used);
-        if(used(x.draft?.logic))return true;
-        if(x.draft?.ranking?.slots?.some(slot=>slot.id===id))return true;
-        function visit(v,inside=false){
-          if(!v||typeof v!=='object')return inside&&String(v)===id;
-          return Object.entries(v).some(([k,o])=>visit(o,inside||/tags?$/i.test(k)));
-        }
-        return visit(x.native);
-      }).map(x=>x.name);
-    }
+    const refs=id=>tagRefs([...stored('collections'),...stored('presets')],id);
     function download(name,data,csv=false){
       const url=URL.createObjectURL(new Blob([csv?data:JSON.stringify(data,null,2)],{type:csv?'text/csv;charset=utf-8':'application/json'}));
       const a=document.createElement('a');a.href=url;a.download='BetterTag-'+name+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);

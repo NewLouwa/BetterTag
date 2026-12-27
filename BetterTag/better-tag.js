@@ -619,7 +619,7 @@
       if(e.key==='Escape') {toggle(false);return;}
       if(!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
       e.preventDefault();e.stopPropagation();
-      if(e.key==='Enter') {if(found[cursor]) choose(found[cursor]);return;}
+      if(e.key==='Enter') {if(!open) toggle(true);else if(found[cursor]) choose(found[cursor]);return;}
       toggle(true);focus(Math.max(0,Math.min(found.length-1,cursor+(e.key==='ArrowDown'?1:-1))));
     }
     return h('div',{className:'bt-slot'},
@@ -629,12 +629,12 @@
           title:t('Remove tag','Retirer le tag'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
         h('input',{className:'text-input form-control form-control-sm',type:'search',autoComplete:'off',value:query,
           'aria-label':'Tag '+(index+1),placeholder:t('Tag or alias','Tag ou alias'),role:'combobox',
-          'aria-expanded':open,'aria-controls':'bt-results-'+index,
+          'aria-expanded':open&&found.length>0,'aria-controls':'bt-results-'+index,
           'aria-activedescendant':open&&found[cursor]?'bt-choice-'+index+'-'+cursor:undefined,
           onFocus:()=>toggle(true),onClick:()=>toggle(true),onBlur:()=>toggle(false),onKeyDown:key,
           onChange:e=>{search(e.target.value);focus(0);toggle(true);}}),
-        open&&!slot.id&&h('div',{className:'bt-results',role:'listbox',id:'bt-results-'+index},
-          !found.length&&h('small',null,t('No match','Aucun résultat')),
+        open&&!slot.id&&!found.length&&h('div',{className:'bt-results',role:'status'},h('small',null,t('No match','Aucun résultat'))),
+        open&&!slot.id&&found.length>0&&h('div',{className:'bt-results',role:'listbox',id:'bt-results-'+index,'aria-label':'Tags'},
           ...found.map((tag,i)=>h('button',{key:tag.id,type:'button',role:'option','aria-selected':i===cursor,
             id:'bt-choice-'+index+'-'+i,tabIndex:-1,
             onMouseDown:e=>e.preventDefault(),onClick:()=>choose(tag)},tag.name,

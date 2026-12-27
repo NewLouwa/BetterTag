@@ -1467,8 +1467,8 @@
     return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',ref:form,onClickCapture:e=>{
       const button=e.target.closest('button');
       pressed.current=button&&form.current.contains(button)&&{button,row:button.closest('.bt-line-body,.bt-tags,.bt-collections')};
-      tell(false);
-    },onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
+      // Not in the capture phase: a render there would undo the tick of a checkbox.
+    },onClick:e=>{if(!e.target.closest('.bt-update'))tell(false);},onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button([h('span',{key:0,'aria-hidden':true},fold?'▸ ':'▾ '),'Better Filter'],toggle,undefined,'bt-toggle',{'aria-expanded':!fold}),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),

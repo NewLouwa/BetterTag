@@ -4,7 +4,7 @@ Formerly Better Tag. The plugin ID and this repository are still named `BetterTa
 
 [Français](fr/README.md) · [Install](#install) · [First collection](#first-collection) · [User guide](docs/guide.md) · [Troubleshooting](#troubleshooting)
 
-Find scenes by tag, file size and date added. Save the search as a collection that stays up to date, then use the dashboard to find gaps in your tagging.
+Find scenes by tag, performer age, file size and date added. Save the search as a collection that stays up to date, then use the dashboard to find gaps in your tagging.
 
 ![Better Filter dashboard showing six untagged scenes and four possible duplicate pairs](docs/images/overview-en.png)
 

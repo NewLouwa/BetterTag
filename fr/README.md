@@ -4,7 +4,7 @@ Anciennement Better Tag. L’identifiant du plugin et ce dépôt s’appellent t
 
 [English](../README.md) · [Installation](#installation) · [Première collection](#première-collection) · [Guide complet](guide.md) · [Dépannage](#dépannage)
 
-Retrouve tes scènes par étiquette, taille de fichier et date d’ajout. Enregistre la recherche dans une collection qui s’actualise, puis repère les scènes à étiqueter depuis le tableau de bord.
+Retrouve tes scènes par étiquette, âge du performer, taille de fichier et date d’ajout. Enregistre la recherche dans une collection qui s’actualise, puis repère les scènes à étiqueter depuis le tableau de bord.
 
 ![Tableau de bord Better Filter avec six scènes sans étiquette et quatre paires de doublons possibles](../docs/images/overview-fr.png)
 

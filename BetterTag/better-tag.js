@@ -1024,6 +1024,7 @@
           if(prior&&confirm(t('Restore previous collections?','Restaurer les collections précédentes ?'))){save(prior);filter('');}
         },{disabled:!list('backup',null)})),
       error&&h('p',{role:'alert'},error),
+      !shown.length&&h('p',null,t('No collections','Aucune collection')),
       h('div',{className:'bt-grid'},...shown.map(card))));
   }
   api.register.route(route,Grid);

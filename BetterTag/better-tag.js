@@ -791,6 +791,13 @@
       return JSON.stringify(list('collections'))===local?'ok':'again';
     }finally{busy=false;}
   }
+  async function forget(code) {
+    busy=true;
+    try {
+      const {slot}=await secret(code),{[slot]:copy,...rest}=await vault();
+      if(copy) await configure(rest);
+    } finally {busy=false;}
+  }
   function Sync({t,items,onReceive,compact=false}) {
     const [status,show]=R.useState('');
     const [entry,type]=R.useState('');
@@ -841,10 +848,14 @@
         status==='conflict'&&['pull','push'].map(mode=>h('span',{key:mode},button(mode==='pull'?t('Use server version','Garder le serveur'):t('Use this device','Garder cet appareil'),()=>{
           if(confirm(t('Overwrite the other version?','Remplacer l’autre version ?')))run(mode);
         },mode))),
-        button(t('Disconnect','Déconnecter'),()=>{
-          if(confirm(t('Keep a local copy and disconnect? Save the code first.','Garder une copie locale et déconnecter ? Conserve le code avant de continuer.'))){
-            localStorage.removeItem('betterTag.pair');reveal(false);show('off');
+        button(t('Disconnect','Déconnecter'),async()=>{
+          if(!confirm(t('Keep a local copy and disconnect? Save the code first.','Garder une copie locale et déconnecter ? Conserve le code avant de continuer.')))return;
+          if(confirm(t('Also delete the encrypted server copy? Other paired devices will stop syncing. Cancel keeps it.',
+            'Supprimer aussi la copie chiffrée du serveur ? Les autres appareils associés ne seront plus synchronisés. Annuler la conserve.'))){
+            show('busy');
+            try {await forget(paired.code);} catch {return show('failed');}
           }
+          localStorage.removeItem('betterTag.pair');reveal(false);show('off');
         },'disconnect')):
       h(R.Fragment,null,
         button(t('Enable sync','Activer la synchro'),()=>run('create',Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')),'enable'),

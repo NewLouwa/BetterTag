@@ -6,7 +6,7 @@
 
 ## Navigation
 
-Better Filter remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Classer par tags** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
+Better Filter remplace Étiquettes dans le menu de Stash. **Gestion** ouvre le tableau de bord, **Collections** les filtres enregistrés, **Gérer les étiquettes** les outils natifs et **Classer par étiquettes** le classement. Les liens `/tags` et le raccourci **G T** restent disponibles. Actualise les onglets ouverts après la mise à jour.
 
 ## Gestion des étiquettes
 
@@ -40,7 +40,7 @@ Le fichier JSON transfère les règles et la présentation entre navigateurs uti
 
 Les règles et la présentation des collections sont synchronisées. Les raccourcis, les identifiants vus, les résultats, la langue et les onglets restent locaux. Le navigateur chiffre la bibliothèque (512 000 octets maximum) avec AES-GCM avant de l’enregistrer dans les paramètres du plugin sur Stash. Le code aléatoire reste dans le profil du navigateur. Toute personne qui possède le code et un accès au serveur peut s’associer. Utilise des navigateurs et plugins de confiance. Déconnecter conserve la bibliothèque locale. La copie chiffrée du serveur reste disponible pour les autres appareils, sauf si tu acceptes la seconde question, qui la supprime pour tous. Une copie dont le code est perdu ne se retire qu’à la main, sous `plugins` dans le fichier `config.yml` de Stash. Réactiver la synchro crée un nouveau code et une nouvelle copie. Pour retrouver une copie existante, associe-toi plutôt avec son code. Aucun compte n’est créé. Sans HTTPS ou localhost, utilise le transfert JSON.
 
-Le panneau de la page Scènes a trois onglets. **Filtres** regroupe le filtre rapide, les filtres Stash, la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par tags** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
+Le panneau de la page Scènes a trois onglets. **Filtres** regroupe le filtre rapide, les filtres Stash, la taille, la date d’ajout, l’âge du performer, le tri et les raccourcis. **Classer par étiquettes** trie selon le poids des tags. **Collections** enregistre et rouvre tes recherches.
 
 Les boutons de filtres enregistrés et de filtre de la barre Stash sont aussi dans ce panneau. La ligne **Filtres enregistrés** liste tes filtres natifs sous forme de boutons : clique sur l’un d’eux pour l’appliquer. **Gérer** permet de les enregistrer, de les renommer et de les supprimer. La ligne **Critères** ouvre l’éditeur de Stash pour les tags, les performers, le studio, la note, la durée, la résolution ou le chemin, et met en évidence ceux qui sont utilisés. Le bouton en entonnoir, **Filtres Stash avancés**, ouvre la fenêtre de filtres complète de Stash. Ils contiennent uniquement les critères Stash, pas ceux de Better Filter. Le champ de recherche reste dans la barre.
 
@@ -73,10 +73,10 @@ Les filtres de taille, d’âge et de poids sont conservés dans l’onglet pend
 
 ## Collections intelligentes
 
-Ouvre **Collections** dans Scènes. Choisis un modèle ou règle la recherche, les critères Stash, la taille, la date, l’âge et les poids, puis donne un nom et clique sur **Créer**. Les cases ajoutent des conditions à la collection enregistrée : **4K+**, **Sans tags**, **Audio multiple** et **Sous-titres FR**. Le navigateur conserve les règles sans créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
+Ouvre **Collections** dans Scènes. Choisis un modèle ou règle la recherche, les critères Stash, la taille, la date, l’âge et les poids, puis donne un nom et clique sur **Créer**. Les cases ajoutent des conditions à la collection enregistrée : **4K+**, **Sans étiquette**, **Audio multiple** et **Sous-titres FR**. Le navigateur conserve les règles sans créer de groupe Stash. Les sélections temporaires des autres plugins restent indépendantes.
 
 - **Ajouts des 7 derniers jours** inclut aujourd’hui. **4K et plus ce mois-ci** commence au premier jour du mois en cours. Un fichier vidéo au moins doit atteindre 3840 × 2160 dans un sens ou dans l’autre.
-- **Jamais regardées > 10 Go** et **Sans tags > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
+- **Jamais regardées > 10 Go** et **Sans étiquette > 2 Go** utilisent un minimum strict. Modifier le minimum ou l’unité rétablit les bornes inclusives. Seuls les tags directs des scènes sont comptés.
 - **Plusieurs pistes audio** utilise le résumé du MKV principal fourni par BetterPlayer. **Sous-titres français** associe les pistes intégrées de cet index aux codes de langue des sous-titres référencés par Stash. Si l’index est absent ou incomplet, seules les correspondances connues s’affichent. Better Filter ne déclenche aucun scan.
 - **Gain potentiel à 5 Mb/s** estime l’espace gagné par fichier à un débit cible de 5 Mb/s, audio compris. Les médias restent intacts.
 
@@ -90,10 +90,10 @@ Les résultats sont recalculés à l’ouverture puis toutes les 5 minutes par d
 
 ## Tags pondérés
 
-Dans Scènes, ouvre **Classer par tags** et choisis jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Règle les poids et le score minimum inclusif, puis clique sur **Appliquer le classement**.
+Dans Scènes, ouvre **Classer par étiquettes** et choisis jusqu’à dix tags par nom ou alias, au clic ou avec les flèches et Entrée. Le nom officiel du tag apparaît après sélection. Un même identifiant ne peut être choisi qu’une fois. Règle les poids et le score minimum inclusif, puis clique sur **Appliquer le classement**.
 
 - Les poids initiaux sont 60, 30 et 10. Les poids et le seuil acceptent des entiers de 0 à 100. Si des rôles positifs existent, la somme de leurs poids doit dépasser zéro. Score = 100 × max(0, poids positifs trouvés − pénalités) / somme des poids positifs. Avec seulement des exclusions et pénalités, le score de départ vaut 100. Avec trois tags, le premier et le troisième donnent 70 %. Si seuls les deux premiers tags sont sélectionnés, le premier donne 66,67 %. Le seuil est appliqué avant arrondi. À zéro, les conditions obligatoires et exclusions restent actives.
-- **Exiger tous les tags** impose chaque tag de rôle positif, même de poids nul. **Inclure les sous-tags** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
+- **Exiger toutes les étiquettes** impose chaque étiquette de rôle positif, même de poids nul. **Inclure les sous-étiquettes** parcourt tous les niveaux. Un tag choisi rapporte son poids une seule fois même si plusieurs descendants sont présents. Si un parent et son enfant sont choisis séparément, cet enfant peut satisfaire les deux critères.
 - Le tri par pertinence classe par score décroissant, puis par taille dans le sens choisi et enfin par identifiant croissant. Les tailles inconnues arrivent en dernier à score égal. Le menu natif indique la taille pendant ce classement. **Garder le tri Stash** conserve le seuil et les scores sans trier par score. Les flèches Taille permettent de classer par taille seule. **Retirer la pondération** supprime aussi le seuil.
 - Seuls les tags de la scène sont évalués. Les filtres natifs, les bornes de taille et l’âge se combinent avant pagination. Les raccourcis conservent les noms, identifiants et réglages dans le navigateur. Après une modification des tags, actualise la liste. Retire ou remplace les tags supprimés dans les raccourcis concernés.
 

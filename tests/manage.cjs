@@ -1,19 +1,11 @@
 // Called only by lab.cjs against its freshly initialized loopback instance.
 const assert=require('node:assert/strict');
-module.exports=async function testManager({page,gql,url,wait}){
+module.exports=async function testManager({page,gql,url,wait,errors,expected}){
  const tag=async(name,parent_ids=[])=> (await gql('mutation($i:TagCreateInput!){tagCreate(input:$i){id}}',{i:{name,parent_ids}})).tagCreate.id;
  const a=await tag('Outdoor'), b=await tag('Outdoors'), c=await tag('Summer'),d=await tag('Daylight',[c]),unused=await tag('123457');
  const create=async(title,tag_ids)=>(await gql('mutation($i:SceneCreateInput!){sceneCreate(input:$i){id}}',{i:{title,tag_ids}})).sceneCreate.id;
  const extraTag=await tag('Second addition');
  const first=await create('One',[a,c]);const second=await create('Two',[a,b]);await create('Three',[b]);await create('No tags',[]);
- const errors=[],expected=[];
- page.on('pageerror',e=>{errors.push(e.message);console.log('JS',e.message);});
- page.on('response',async r=>{
-  if(r.url().endsWith('graphql')&&r.request().postData()?.includes(' BT')){
-   const found=(await r.json().catch(()=>null))?.errors?.filter(e=>!expected.includes(e.message));
-   if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
-  }
- });
  page.setDefaultTimeout(5500);
  const hub=url+'/plugins/better-tag';
  await page.goto(hub);await wait(850);await page.keyboard.press('Escape');await wait(300);

@@ -56,7 +56,7 @@ let browser,page;
  for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
- const errors=[];
+ const errors=[],tolerated=['simulated'];
  const watch=target=>{
  target.on('pageerror',e=>{
    // Reproduced on the same 0.32.1 lab with Better Tag entirely absent.
@@ -75,7 +75,7 @@ let browser,page;
      // Stash asks for previews and thumbnails that were never generated. Plugins from BT_TEST_UI may lack their backend.
      if(!coexist&&!(r.status()===404&&path.startsWith('/scene/')))errors.push('HTTP '+r.status()+' '+path);
    }else if(!coexist&&path==='/graphql'){
-     const found=(await r.json().catch(()=>null))?.errors?.filter(e=>e.message!=='simulated');
+     const found=(await r.json().catch(()=>null))?.errors?.filter(e=>!tolerated.includes(e.message));
      if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
    }
  });
@@ -84,7 +84,7 @@ let browser,page;
    browser=await chromium.launch(launch);
    page=await browser.newPage({viewport:{width:1450,height:900}});
    watch(page);
-   await require('./manage.cjs')({page,gql,url,wait});
+   await require('./manage.cjs')({page,gql,url,wait,errors,expected:tolerated});
    return assert.deepEqual(errors,[]);
  }
  const job=(await gql('mutation($i:ScanMetadataInput!){metadataScan(input:$i)}',{i:{paths:[dir('media')],scanGenerateCovers:false,scanGeneratePreviews:false,scanGeneratePhashes:false,scanGenerateSprites:false}})).metadataScan;
@@ -381,7 +381,7 @@ let browser,page;
  await legacy('Logic07',{min:'',max:'',unit:1,ranking,
    video:[{op:'and',field:'orientation',cmp:'min',value:'wide'},{op:'or',field:'video_codec',cmp:'min',value:'h264'},{op:'except',field:'orientation',cmp:'min',value:'tall'}],
    logic:{op:'and',children:[{op:'or',children:[{field:'tag',cmp:'min',value:a},{field:'size',cmp:'min',value:'5'}]}]}});
- await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+matches.length+' scènes')}).waitFor();
+ await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+matches.length+' scènes?')}).waitFor();
  await page.waitForFunction(n=>document.querySelectorAll('.scene-card').length===n,matches.length);
  assert.deepEqual((await ids()).sort(),matches.map(x=>x.id).sort());
  assert.match(await panel.locator('.bt-chips').innerText(),/Groupes ×[\s\S]*Vidéo \(3\) ×/);
@@ -393,7 +393,7 @@ let browser,page;
  await page.screenshot({path:p.resolve('advanced070.png')});
  await panel.getByText('Réinitialiser').click();
  await panel.getByText('Logic07',{exact:true}).click();
- await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+matches.length+' scènes')}).waitFor();
+ await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+matches.length+' scènes?')}).waitFor();
  await page.waitForFunction(n=>document.querySelectorAll('.scene-card').length===n,matches.length);
  assert.deepEqual((await ids()).sort(),matches.map(x=>x.id).sort());
  await panel.getByText('Réinitialiser').click();
@@ -412,15 +412,15 @@ let browser,page;
  await page.locator('.pagination').first().getByText('2',{exact:true}).click();
  await check(ranked().slice(24,48));
  await tags.getByLabel('Classement',{exact:true}).selectOption('ASC');
- await tags.getByText('Inclure les sous-tags').click();
+ await tags.getByText('Inclure les sous-étiquettes').click();
  await tags.locator('.bt-threshold').fill('60');await rank();
  const sub=ranked(true,1).filter(s=>score(s,true)>=60);
  await check(sub.slice(0,24));
  await check(sub.slice(0,24));
  await panel.locator('.bt-open-tags').click();
- await tags.getByText('Exiger tous les tags').click();await rank();
+ await tags.getByText('Exiger toutes les étiquettes').click();await rank();
  await check(sub.filter(s=>score(s,true)===100));
- await tags.getByText('Exiger tous les tags').click();
+ await tags.getByText('Exiger toutes les étiquettes').click();
  await tags.locator('.bt-weight').first().fill('10');
  await tags.locator('.bt-weight').last().fill('60');
  await tags.locator('.bt-threshold').fill('100');await rank();
@@ -468,7 +468,7 @@ let browser,page;
    await recipe('french');await check([{id:find('Red6.mp4')}]);
  }
  await recipe('week');
- await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+rows.filter(r=>Number(r.id)%2).length+' scènes')}).waitFor();
+ await panel.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+rows.filter(r=>Number(r.id)%2).length+' scènes?')}).waitFor();
  await collections.locator('.bt-custom').click();
  await panel.locator('.bt-status').filter({hasText:/(^|\D)22 scènes/}).waitFor();
  await collections.locator('select').selectOption('1');
@@ -599,7 +599,7 @@ let browser,page;
  await page.goto(url+'/scenes?perPage=24');await panel.waitFor();
  await filters();
  const sized=rows.filter(r=>r.files.length).length,status=panel.locator('.bt-status'),reload=()=>panel.getByText('Actualiser',{exact:true}).click();
- const settled=n=>status.filter({hasText:new RegExp('(^|\\D)'+n+' scènes')}).waitFor();
+ const settled=n=>status.filter({hasText:new RegExp('(^|\\D)'+n+' scènes?')}).waitFor();
  await panel.locator('select').first().selectOption('0');
  await panel.getByPlaceholder('Minimum').fill('0,001');await panel.locator('[type=submit]').click();
  await settled(sized);
@@ -645,7 +645,7 @@ let browser,page;
  await gql('mutation($id:ID!){tagDestroy(input:{id:$id})}',{id:gone});
  await page.reload();
  await collections.getByText('Lost tag',{exact:true}).click();
- await status.filter({hasText:'Tag indisponible'}).waitFor();
+ await status.filter({hasText:'Étiquette indisponible'}).waitFor();
  assert.equal(await page.locator('.scene-card').count(),0);
  console.log('PASS collection on a deleted tag says so and lists nothing');
  // A second browser profile, in English and with two tabs, for pending fields, saved data and sync.
@@ -658,7 +658,7 @@ let browser,page;
  const stored=key=>one.evaluate(k=>JSON.parse(localStorage.getItem('betterTag.'+k)),key);
  const put=(key,value)=>one.evaluate(([k,v])=>localStorage.setItem('betterTag.'+k,JSON.stringify(v)),[key,value]);
  const names=async key=>(await stored(key)).map(x=>x.name);
- const total=n=>bar.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+n+' scenes')}).waitFor();
+ const total=n=>bar.locator('.bt-status').filter({hasText:new RegExp('(^|\\D)'+n+' scenes?')}).waitFor();
  const alert=text=>one.locator('.bt-size,.bt-library').getByRole('alert').filter({hasText:text}).waitFor();
  // Replies to the next questions, in order.
  const answer=(...replies)=>{

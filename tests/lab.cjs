@@ -763,6 +763,8 @@ let browser,page;
  answer(true);await board.getByLabel('Delete From two').click();
  await board.locator('article').nth(2).waitFor({state:'detached'});
  assert.deepEqual(await names('collections'),['From one','Reds']);
+ // The focus goes to the next card, so the page does not jump back to its top.
+ assert.equal(await one.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Delete From one');
  await board.locator('.bt-lang').click();await board.getByText('Gérer les étiquettes',{exact:true}).waitFor();
  await board.getByLabel('Supprimer Reds').waitFor();
  await board.locator('.bt-lang').click();await board.getByText('Manage tags',{exact:true}).waitFor();

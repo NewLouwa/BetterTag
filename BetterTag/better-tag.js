@@ -1043,7 +1043,10 @@
               let name=x.name+' (2)',n=3;while(items.some(y=>y.name===name))name=x.name+' ('+(n++)+')';
               save([...items,{...x,id:'custom-'+Date.now(),name}]);
             }),
-            btn(t('Delete','Supprimer'),()=>{back.current='bt-folder';dropCollection(x,items,t,save);},{'aria-label':t('Delete ','Supprimer ')+x.name}),
+            btn(t('Delete','Supprimer'),()=>{
+              const at=shown.indexOf(x),near=shown[at+1]||shown[at-1];
+              if(dropCollection(x,items,t,save))back.current=near?'bt-delete-'+near.id:'bt-folder';
+            },{id:'bt-delete-'+x.id,'aria-label':t('Delete ','Supprimer ')+x.name}),
             arrow(-1,'bt-up-','↑',t('Move up ','Monter ')),arrow(1,'bt-down-','↓',t('Move down ','Descendre '))),
           editing?.id===x.id&&h('form',{onSubmit:e=>{
             e.preventDefault();const name=editing.name.trim();

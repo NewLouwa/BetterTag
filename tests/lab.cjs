@@ -93,17 +93,30 @@ let browser,page;
  });
  page.setDefaultTimeout(4500);
  const errors=[];
- page.on('pageerror',e=>{
+ const watch=target=>{
+ target.on('pageerror',e=>{
    // Reproduced on the same 0.32.1 lab with Better Tag entirely absent.
    // Keep the diagnostic visible and fail on any other exception.
    if(e.message==="Cannot read properties of null (reading 'querySelector')" &&
-      e.stack.includes('/assets/ScenePlayer-B-PCsrqw.js:19:113998')){
+      /\/assets\/ScenePlayer-[\w-]+\.js/.test(e.stack)){
      console.warn('Native ScenePlayer navigation warning',e.message);
      return;
    }
    errors.push(e.message);console.log('JS',e.stack.slice(0,700));
  });
- page.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),new URL(r.url()).pathname);});
+ target.on('response',async r=>{
+   const path=new URL(r.url()).pathname;
+   if(r.status()>=400){
+     console.log('HTTP',r.status(),path);
+     // Stash asks for previews and thumbnails that were never generated. Plugins from BT_TEST_UI may lack their backend.
+     if(!coexist&&!(r.status()===404&&path.startsWith('/scene/')))errors.push('HTTP '+r.status()+' '+path);
+   }else if(!coexist&&path==='/graphql'){
+     const found=(await r.json().catch(()=>null))?.errors?.filter(e=>e.message!=='simulated');
+     if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
+   }
+ });
+ };
+ watch(page);
  page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,160))});
  page.on('request',r=>{const b=r.postDataJSON?.bind(r);if(r.url().endsWith('graphql')&&r.method()==='POST'&&/FindScenes|BetterTagSizes/.test(r.postData()))console.log(b().operationName,JSON.stringify(b().variables).slice(0,150))});
  await page.goto(url+'/scenes?perPage=24');await wait(1200);
@@ -509,7 +522,7 @@ let browser,page;
  const code=await grid.locator('.bt-code').inputValue();
  const encrypted=JSON.stringify((await gql('{configuration{plugins(include:["BetterTag"])}}')).configuration.plugins);
  assert(!encrypted.includes(code)&&!encrypted.includes('Saved score'));
- const peer=await browser.newPage();
+ const peer=await browser.newPage();watch(peer);
  await peer.goto(url+'/plugins/better-tag?view=collections');
  await wait(1000);await peer.keyboard.press('Escape');await wait(300);
  if(await peer.locator('.modal.show').count())await peer.locator('.modal.show button').last().click();

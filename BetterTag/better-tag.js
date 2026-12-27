@@ -849,6 +849,10 @@
       gone:t('Server copy missing. Disconnect, then enable sync again.','Copie du serveur absente. Déconnecte, puis réactive la synchro.'),large:t('Library exceeds 512 KB','Bibliothèque supérieure à 512 ko'),
       failed:t('Sync failed. Local data retained.','Échec de la synchro. Données locales conservées.')
     }[status];
+    const join=()=>{
+      if(!entry) show('code');
+      else if(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?')))run('join',entry);
+    };
     const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls,disabled:status==='busy',onClick:action},label);
     if(compact)return paired?h('small',{className:'bt-sync-note'},t('Sync · ','Synchro · '),!available?'HTTPS':
       status==='conflict'?h('a',{href:base+route+'?view=collections'},msg):msg):null;
@@ -875,10 +879,8 @@
         },'disconnect')):
       h(R.Fragment,null,
         button(t('Enable sync','Activer la synchro'),()=>run('create',hex(crypto.getRandomValues(new Uint8Array(32)))),'enable'),
-        h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),'aria-label':t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim())}),
-        button(t('Pair','Associer'),()=>{
-          if(entry&&(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?'))))run('join',entry);
-        },'join')),
+        h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),'aria-label':t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim()),onKeyDown:e=>{if(e.key==='Enter')join();}}),
+        button(t('Pair','Associer'),join,'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
   const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list});

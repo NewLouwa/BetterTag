@@ -12,6 +12,12 @@ module.exports=async function testManager({page,gql,url,wait,errors,expected}){
  if(await page.locator('.modal.show').count())await page.locator('.modal.show button').last().click();
  const click=s=>page.locator(s).first().click();
  const ready=async()=>{await page.locator('.btm-numbers').first().waitFor();await wait(300);};
+ // Cards move while the panel above them loads, and a forced click does not wait for that.
+ const settled=()=>page.waitForFunction(()=>{
+  const now=[...document.querySelectorAll('.scene-card input[type=checkbox]')].map(x=>{const r=x.getBoundingClientRect();return r.x+','+r.y;}).join(' ');
+  if(!now||now!==window.cardsAt){window.cardsAt=now;window.cardsSince=performance.now();return false;}
+  return performance.now()-window.cardsSince>500;
+ });
  const apply=async()=>{
   page.once('dialog',d=>d.accept());await click('.btm-commit');
   await page.getByText('1 / 1 applied',{exact:true}).waitFor();await wait(450);
@@ -54,7 +60,7 @@ module.exports=async function testManager({page,gql,url,wait,errors,expected}){
  await page.getByText('Files by resolution').waitFor();
  await click('.btm-open');await page.locator('.bt-video-tags a').first().waitFor();
  await page.locator('.bt-video-tags a').filter({hasText:'Summer'}).first().click();
- await page.waitForFunction(()=>document.querySelectorAll('.scene-card').length===1);
+ await page.waitForFunction(()=>document.querySelectorAll('.scene-card').length===1);await settled();
  assert.equal(await page.locator('.bt-video-tags a').count(),2);
  console.log('PASS unused tag deletion, stats and clickable scene tags');
  await page.locator('.scene-card input[type=checkbox]').first().check({force:true});
@@ -68,7 +74,7 @@ module.exports=async function testManager({page,gql,url,wait,errors,expected}){
  console.log('PASS selected scenes, preserving other tags and restoring associations');
  const open=async()=>{
   await page.goto(url+'/scenes?sortby=title&perPage=40');
-  await page.locator('.scene-card').nth(3).waitFor();await wait(600);
+  await page.locator('.scene-card').nth(3).waitFor();await settled();
  };
  const card=id=>page.locator('.scene-card').filter({has:page.locator('a[href*="/scenes/'+id+'?"],a[href$="/scenes/'+id+'"]')}).locator('input[type=checkbox]');
  const edit=async(mode,from,to)=>{

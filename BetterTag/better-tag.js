@@ -1029,7 +1029,7 @@
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
       h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:base+'/scenes'},t('Scenes','Scènes')),
-        h('select',{id:'bt-folder',className:'btn-secondary form-control form-control-sm','aria-label':t('Folder','Dossier'),value:folder,onChange:e=>filter(e.target.value)},
+        h('select',{id:'bt-folder',className:'btn-secondary form-control form-control-sm','aria-label':t('Show','Afficher'),value:folder,onChange:e=>filter(e.target.value)},
           h('option',{value:''},t('All folders','Tous les dossiers')),h('option',{value:'*'},t('Favorites','Favoris')),
           ...[...new Set(items.map(x=>x.folder).filter(Boolean))].map(v=>h('option',{key:v,value:'/'+v},v))),
         btn(t('Export JSON','Exporter JSON'),exportFile,{disabled:!items.length}),

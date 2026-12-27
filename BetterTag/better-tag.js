@@ -856,8 +856,15 @@
     };
     R.useEffect(()=>{
       if(!paired||!available)return;
-      const refresh=()=>{if(!document.hidden)run();};
-      const timer=setTimeout(refresh,550),poll=setInterval(refresh,60000);
+      let timer;
+      // The previous page may still be checking its own run. Its result never reaches this one, so ask again soon.
+      const refresh=()=>{
+        if(document.hidden)return;
+        clearTimeout(timer);
+        if(busy)timer=setTimeout(refresh,500);else run();
+      };
+      timer=setTimeout(refresh,550);
+      const poll=setInterval(refresh,60000);
       document.addEventListener('visibilitychange',refresh);
       return ()=>{clearTimeout(timer);clearInterval(poll);document.removeEventListener('visibilitychange',refresh);};
     },[items,paired?.code,available]);

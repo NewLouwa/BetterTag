@@ -128,18 +128,20 @@
       const tag=(await request('query BTTag($id:ID!){findTag(id:$id){'+fields+metadata+'}}',{id})).findTag;
       if(!tag)throw Error('stale');return tag;
     }
-    async function scenesFor(id,depth=0,stats=false){
+    async function scenesFor(id,stats=false){
       const all=[];
       for(let page=1;;page++){
         const r=(await request('query BTStats($filter:FindFilterType!,$criteria:SceneFilterType!){findScenes(filter:$filter,scene_filter:$criteria){count scenes{id '+
           (stats?'created_at play_count studio{id} performers{id} tags{id name} files{id size width height duration}':'')+'}}}',
-          {filter:{page,per_page:300,sort:'id',direction:'ASC'},criteria:{tags:{value:[id],modifier:'INCLUDES',depth}}})).findScenes;
+          {filter:{page,per_page:300,sort:'id',direction:'ASC'},criteria:{tags:{value:[id],modifier:'INCLUDES',depth:0}}})).findScenes;
         all.push(...r.scenes);if(all.length===r.count)break;
         if(!r.scenes.length||all.length>r.count)throw Error('stale');
       }
       if(ids(all).length!==all.length)throw Error('stale');
       return all;
     }
+    const branchCount=async id=>(await request('query BTBranch($criteria:SceneFilterType!){findScenes(filter:{per_page:1},scene_filter:$criteria){count}}',
+      {criteria:{tags:{value:[id],modifier:'INCLUDES',depth:-1}}})).findScenes.count;
     async function sceneBatch(list){
       const all=[];
       for(let i=0;i<list.length;i+=100){
@@ -365,7 +367,7 @@
       function showStats(x){
         if(working||plan)return;
         pickView('stats');focus(x.id);measure(null);
-        run(async()=>measure(aggregate(await scenesFor(x.id,0,true),x.id)));
+        run(async()=>measure(aggregate(await scenesFor(x.id,true),x.id)));
       }
       const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',href:window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
       function tagRow(x,checkbox=false){
@@ -532,7 +534,7 @@
             x.children.length?btn(collapsed.includes(x.id)?'▸':'▾',()=>fold(collapsed.includes(x.id)?collapsed.filter(id=>id!==x.id):[...collapsed,x.id])):'·',
             h('strong',null,x.name),h('small',null,ids(x.parents).map(tagName).join(', ')),
             (graph.cycle(x)||graph.redundant(x))&&h('span',{className:'text-warning'},graph.cycle(x)?issues.cycle[0]:issues.redundant[0]),
-            scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:(await scenesFor(x.id,-1)).length})),'',working))),loadMore(visible));
+            scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:await branchCount(x.id)})),'',working))),loadMore(visible));
       }
       function statistics(){
         const x=map.get(subject);

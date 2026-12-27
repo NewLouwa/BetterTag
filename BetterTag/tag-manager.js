@@ -74,7 +74,8 @@
       related:[...other].sort((a,b)=>b[1]-a[1]).slice(0,12)};
   }
   if(typeof window==='undefined'){module.exports={duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
-  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset}){
+  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,
+    list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
     const fields=base+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
     const sceneFields='id tags{id} updated_at';
@@ -120,8 +121,7 @@
       return all;
     }
     function refs(id){
-      const collections=read(localStorage,'collections',[]),presets=read(localStorage,'presets',[]);
-      return [...collections,...presets].filter(x=>{
+      return [...stored('collections'),...stored('presets')].filter(x=>{
         const used=n=>n?.field==='tag'&&n.value===id||n?.children?.some(used);
         if(used(x.draft?.logic))return true;
         if(x.draft?.ranking?.slots?.some(slot=>slot.id===id))return true;
@@ -154,7 +154,7 @@
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
     const side=(text,data)=>text??JSON.stringify(data);
     const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
-    function readHistory(){return read(localStorage,'operations',[]);}
+    function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
     function journal(op){
       const prior=readHistory().filter(x=>x.key!==op.key);
       if(!write(localStorage,'operations',[op,...prior].slice(0,20)))throw Error('quota');
@@ -288,7 +288,7 @@
       const [limit,more]=R.useState(40),[rare,threshold]=R.useState(()=>read(localStorage,'rare',3));
       const [selection,mark]=R.useState([]),[action,choose]=R.useState('favorite'),[value,enter]=R.useState('');
       const [subject,focus]=R.useState(''),[stats,measure]=R.useState(null),[comparison,compare]=R.useState(null);
-      const [ignored,ignore]=R.useState(()=>read(localStorage,'ignored',[])),[skipped,skip]=R.useState([]);
+      const [ignored,ignore]=R.useState(()=>stored('ignored')),[skipped,skip]=R.useState([]);
       const [countMap,branch]=R.useState({}),[error,fail]=R.useState(false);
       const [collapsed,fold]=R.useState([]);
       const [sort,order]=R.useState(()=>read(localStorage,'tagSort','name'));
@@ -472,7 +472,7 @@
             h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
             btn(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
             btn(t('Ignore','Ignorer'),()=>skip([...skipped,p.key])),
-            btn(t('Hide permanently','Ne plus proposer'),()=>{const next=[...ignored,p.key];write(localStorage,'ignored',next);ignore(next);}))),loadMore(list));
+            btn(t('Hide permanently','Ne plus proposer'),()=>{const next=unique([...stored('ignored'),p.key]);write(localStorage,'ignored',next);ignore(next);}))),loadMore(list));
       }
       function tree(){
         const visible=[],visited=new Set();

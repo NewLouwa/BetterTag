@@ -361,9 +361,14 @@
       const choice=JSON.stringify([list,mode,from,to,extra]),current=R.useRef();
       current.current=choice;
       R.useEffect(()=>{a.preview(null);},[choice]);
-      const editor=R.useRef();
-      R.useEffect(()=>{editor.current?.querySelector('select')?.focus();},[tags]);
-      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags('id name aliases'))))),'btm-scenes'),a.report);
+      const editor=R.useRef(),opener=R.useRef(),closed=R.useRef(false);
+      R.useEffect(()=>{
+        editor.current?.querySelector('select')?.focus();
+        if(closed.current){closed.current=false;opener.current?.focus();}
+      },[tags]);
+      const after=done&&row(btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()),
+        h('small',null,t('To undo: Better Filter → History','Pour annuler : Better Filter → Historique')));
+      if(!tags&&!a.working)return h(R.Fragment,null,row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags('id name aliases'))))),'btm-scenes',false,{ref:opener}),a.report),after);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
         if(!list.length||mode==='replace'&&from===to)throw Error('invalid');
@@ -386,9 +391,8 @@
             options(tags.filter(x=>x.id!==(from||to)&&!added.includes(x.id)),t('+ Another tag','+ Autre étiquette')),t('Additional tags','Étiquettes supplémentaires'),'btm-extra'),
           another&&btn('+',()=>{more(extra);next('');editor.current.querySelector('.btm-extra').focus();},'btm-more',false,{'aria-label':t('Add another tag','Ajouter une autre étiquette')}),
           ...added.map(id=>h('button',{type:'button',key:id,className:'btn btn-secondary btn-sm',onClick:()=>more(added.filter(x=>x!==id))},tags.find(x=>x.id===id)?.name+' ×')),
-          btn(t('Preview','Aperçu'),prepare,'btm-preview',a.working),btn(t('Close','Fermer'),()=>{load(null);a.preview(null);},'',a.working)),
-        a.report,done&&row(btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()),
-          h('small',null,t('To undo: Better Filter → History','Pour annuler : Better Filter → Historique'))));
+          btn(t('Preview','Aperçu'),prepare,'btm-preview',a.working),btn(t('Close','Fermer'),()=>{closed.current=true;load(null);a.preview(null);},'btm-close',a.working)),
+        a.report,after);
     }
     function Manager({t,items,view,go}){
       const [tags,setTags]=R.useState([]),[progress,tick]=R.useState(()=>t('Loading…','Chargement…')),[refresh,reload]=R.useState(0);

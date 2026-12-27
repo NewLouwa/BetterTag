@@ -134,6 +134,14 @@ module.exports=async function testManager({page,gql,url,wait}){
  await page.locator('.btm-param').fill('NESTED');await click('.btm-preview');await says('Name already used: Nested');
  assert.equal(await page.locator('.btm-commit').count(),0);
  console.log('PASS a refused name says which tag already uses it');
+ await edit('add','',d);await apply();await page.locator('.btm-close').focus();await page.keyboard.press('Enter');await wait(200);
+ assert.equal(await page.locator('.btm-scenes-editor').count(),0);
+ await page.getByText('Reload scenes',{exact:true}).waitFor();await page.getByText(/^To undo/).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement.className.includes('btm-scenes')),true);
+ await click('.btm-scenes');await page.locator('.btm-scenes-editor .btm-action').waitFor();await wait(100);
+ assert.equal(await page.evaluate(()=>document.activeElement.className.includes('btm-action')),true);
+ await sceneIs(d,extraTag);await setTags([extraTag]);
+ console.log('PASS closing the scene tag editor keeps the reload button, the undo hint and the focus');
  const batch=[];for(let i=0;i<12;i++)batch.push(await tag('Batch '+String.fromCharCode(65+i)));
  let edits=0;
  const third=async r=>{if(r.request().postData()?.includes('BTEdit')&&++edits===3)await page.getByText('Stop after current item').click();await r.continue();};

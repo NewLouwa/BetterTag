@@ -962,7 +962,7 @@
           h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite','Favori'),'aria-pressed':!!x.star}),h('strong',null,x.name)),
           x.folder&&h('small',null,x.folder),x.description&&h('div',null,x.description),
           data?h(R.Fragment,null,h('span',null,data.count+t(' scenes · ',' scènes · ')+librarySize(data.bytes,french())+(data.unknown?' + ?':'')),
-            h('small',null,t('Last result ','Dernier résultat ')+new Date(data.at).toLocaleString()),
+            h('small',null,t('Last result ','Dernier résultat ')+new Date(data.at).toLocaleString(french()?'fr':'en')),
             fresh>0&&btn('+'+fresh+t(' new · Mark seen',(fresh===1?' nouveauté':' nouveautés')+' · Marquer comme vues'),()=>{
               if(write(localStorage,'seen.'+x.id,ids))update();else warn(t('Storage full','Stockage saturé'));
             })):h('small',null,t('Open to calculate','Ouvrir pour calculer')),

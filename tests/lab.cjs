@@ -9,14 +9,18 @@ function tool(name){
  return found;
 }
 const ffmpeg_path=tool('ffmpeg'),ffprobe_path=tool('ffprobe'),launch={channel:process.env.BT_CHANNEL||(win?'msedge':undefined),headless:true};
-if(!fs.existsSync(process.env.STASH_EXE||''))throw Error('Set STASH_EXE to a Stash executable');
+const stash=p.resolve(process.env.STASH_EXE||'');
+if(!process.env.STASH_EXE||!fs.existsSync(stash))throw Error('Set STASH_EXE to a Stash executable');
+const coexist=process.env.BT_TEST_UI&&p.resolve(process.env.BT_TEST_UI);
+const managerOnly=process.env.BT_MANAGER_ONLY==='1'||process.argv.includes('--manager');
+// npm starts scripts in the repository, which stays free of test files.
+if(process.cwd()===p.resolve(__dirname,'..'))process.chdir(fs.mkdtempSync(p.join(require('os').tmpdir(),'bettertag-')));
 const root=fs.mkdtempSync(p.resolve('lab-')), dir=n=>p.join(root,n);
 console.log(root);
 const config={ffmpeg_path,ffprobe_path,stash:[{path:dir('media')}],database:dir('test.sqlite'),plugins_path:dir('plugins'),plugins:{},host:'127.0.0.1'};
 for(const k of ['generated','cache','metadata','blobs_path','downloads','backup_directory_path'])fs.mkdirSync(config[k]=dir(k));
 fs.mkdirSync(dir('media'));
 fs.cpSync(p.resolve(__dirname,'../BetterTag'),dir('plugins/BetterTag'),{recursive:true});
-const coexist=process.env.BT_TEST_UI;
 if(coexist) fs.cpSync(coexist,dir('plugins'),{recursive:true});
 fs.writeFileSync(dir('config.yml'),JSON.stringify(config));
 cp.execFileSync(ffmpeg_path,'-loglevel error -f lavfi -i color=blue:s=320x240:d=2 -c:v libx264'.split(' ').concat(dir('seed.mp4')));
@@ -38,7 +42,7 @@ async function start(){
  const port=await new Promise((r,x)=>net.on('error',x).listen(0,'127.0.0.1',()=>r(net.address().port)));
  await new Promise(r=>net.close(r));
  url='http://127.0.0.1:'+port;
- server=cp.spawn(process.env.STASH_EXE,['--config',dir('config.yml'),'--host','127.0.0.1','--port',String(port),'--nobrowser'],{cwd:root,windowsHide:true,stdio:['ignore',log,log]});
+ server=cp.spawn(stash,['--config',dir('config.yml'),'--host','127.0.0.1','--port',String(port),'--nobrowser'],{cwd:root,windowsHide:true,stdio:['ignore',log,log]});
  server.on('error',e=>{broken=e;});
 }
 async function gql(query,variables={}){
@@ -51,7 +55,7 @@ let browser,page;
  for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
- if(process.env.BT_MANAGER_ONLY==='1'){
+ if(managerOnly){
    browser=await chromium.launch(launch);
    page=await browser.newPage({viewport:{width:1450,height:900}});
    return await require('./manage.cjs')({page,gql,url,wait});

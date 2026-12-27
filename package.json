@@ -1,0 +1,10 @@
+{
+  "name": "bettertag-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/core.cjs tests/manager.cjs",
+    "test:browser": "node tests/lab.cjs && node tests/lab.cjs --manager",
+    "test:lab": "node tests/lab.cjs",
+    "test:manager": "node tests/lab.cjs --manager"
+  }
+}

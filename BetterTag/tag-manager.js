@@ -112,7 +112,7 @@
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const basic='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
     const fields=basic+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
-    const sceneFields='id tags{id} updated_at';
+    const sceneFields='id title tags{id} updated_at';
     const metadata=' sort_name ignore_auto_tag stash_ids{endpoint stash_id} custom_fields';
     const byName=rows=>[...rows].sort((a,b)=>a.name.localeCompare(b.name));
     const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
@@ -178,7 +178,7 @@
     const unsafe=names=>Object.assign(Error('unsafe'),{names});
     const side=(text,data)=>text??readable(data);
     const kindName=(t,kind)=>({tag:t('Tags','Étiquettes'),scene:t('Scenes','Scènes'),merge:t('Merge','Fusion'),delete:t('Deletion','Suppression')})[kind]||kind;
-    const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
+    const change=(item,before,after)=>({id:item.id,label:item.name||item.title||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
     function journal(op){
       const prior=readHistory().filter(x=>x.key!==op.key);
@@ -338,7 +338,8 @@
           another&&btn('+',()=>{more(extra);next('');editor.current.querySelector('.btm-extra').focus();},'btm-more',false,{'aria-label':t('Add another tag','Ajouter une autre étiquette')}),
           ...added.map(id=>h('button',{type:'button',key:id,className:'btn btn-secondary btn-sm',onClick:()=>more(added.filter(x=>x!==id))},tags.find(x=>x.id===id)?.name+' ×')),
           btn(t('Preview','Aperçu'),prepare,'btm-preview',a.working),btn(t('Close','Fermer'),()=>{load(null);a.preview(null);},'',a.working)),
-        a.report,done&&btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()));
+        a.report,done&&row(btn(t('Reload scenes','Recharger les scènes'),()=>location.reload()),
+          h('small',null,t('To undo: Better Filter → History','Pour annuler : Better Filter → Historique'))));
     }
     function Manager({t,items,view,go}){
       const [tags,setTags]=R.useState([]),[progress,tick]=R.useState('…'),[refresh,reload]=R.useState(0);

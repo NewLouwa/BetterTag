@@ -298,7 +298,7 @@ let browser,page;
  await check(red.filter(s=>Number(s.id)%2));
  assert.equal(await panel.locator('select').last().inputValue(),'30');
  assert.equal(await panel.getByPlaceholder('Minimum').inputValue(),'0,035');
- await panel.getByLabel('Supprimer Focus').click();
+ page.once('dialog',d=>d.accept());await panel.getByLabel('Supprimer Focus').click();
  assert.equal(await panel.getByText('Focus',{exact:true}).count(),0);
  console.log('PASS calendar, shortcuts, dates, collapse, navigation');
  await panel.locator('select').last().selectOption('30');

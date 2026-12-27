@@ -99,9 +99,18 @@ Dans Scènes, ouvre **Classer par tags** et choisis jusqu’à dix tags par nom 
 
 ## Tests
 
-Pour tester la gestion en environnement isolé, définis `BT_MANAGER_ONLY=1` avant le test navigateur décrit plus bas. Les créations, modifications, fusions et suppressions concernent uniquement la base temporaire.
+Les tests s’adressent aux contributeurs et demandent Node 22.13 ou plus récent. Les tests unitaires n’ont aucune dépendance à installer : lance `npm test`.
 
-Lancer `node --test tests/core.cjs`. Pour le test Windows isolé, prévoir Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 et @ffprobe-installer/win32-x64. Définir STASH_EXE avec le chemin de l’exécutable Stash et lancer `node tests/lab.cjs` depuis un espace de travail temporaire où les dépendances sont accessibles. Chaque essai crée son propre dossier, une base de test, des vidéos synthétiques et des journaux. Seule la base de test est modifiée. Le serveur temporaire est arrêté à la fin.
+Les tests navigateur démarrent leur propre Stash avec des vidéos, des étiquettes et des collections synthétiques. Définis `STASH_EXE` avec le chemin d’un exécutable Stash, puis lance `npm run test:browser`, ou une seule suite avec `npm run test:lab` (panneau Scènes, collections et synchro) ou `npm run test:manager` (gestion des étiquettes).
+
+- **Linux** : place `ffmpeg` et `ffprobe` dans le PATH, ou définis `FFMPEG_EXE` et `FFPROBE_EXE`. Installe Playwright hors de ce dépôt et indique son dossier `node_modules` dans `NODE_PATH`. Lance une fois `npx playwright install chromium`.
+- **Windows** : les tests utilisent Edge, avec playwright-core, @ffmpeg-installer/win32-x64 et @ffprobe-installer/win32-x64 dans `NODE_PATH`.
+
+```bash
+STASH_EXE=~/bin/stash NODE_PATH=~/bt-tests/node_modules npm run test:browser
+```
+
+Chaque essai crée son propre dossier avec une base, des vidéos et des journaux, dans un répertoire temporaire s’il est lancé depuis le dépôt, sinon dans le répertoire courant. Les tests ne modifient que cette base et arrêtent leur serveur. Le dossier est supprimé après un essai réussi et conservé après un échec. Les captures restent à côté. Définis `BT_KEEP=1` pour toujours le garder, `BT_CHANNEL` pour utiliser un autre navigateur installé comme `chrome`, et `BT_TEST_UI` avec un dossier d’interfaces de plugins de confiance pour tester la coexistence.
 
 Le parcours d’installation de la 0.7.1 puis de mise à jour vers la 0.8.0 a été vérifié sur Stash 0.32.1 dans Docker avec une copie isolée du catalogue et les archives publiées.
 

@@ -98,9 +98,18 @@ In Scenes, open **Rank by tags** and select up to ten tags by name or alias. Use
 
 ## Tests
 
-For isolated management tests set `BT_MANAGER_ONLY=1` when running the browser test below. The manager tests create, merge, edit and delete synthetic tags in the disposable database.
+The tests are for contributors and need Node 22.13 or later. The repository has no dependencies to install for the unit tests: run `npm test`.
 
-Run `node --test tests/core.cjs`. For the isolated Windows browser test, use Node 26, Edge, playwright-core, @ffmpeg-installer/win32-x64 and @ffprobe-installer/win32-x64. Set STASH_EXE to a local Stash executable and run `node tests/lab.cjs` from a writable scratch directory with the test dependencies available. Each run creates a new lab folder with its own database, synthetic videos and logs. The test modifies only that fixture database and stops its own server.
+The browser tests start their own Stash with synthetic videos, tags and collections. Set `STASH_EXE` to a local Stash executable, then run `npm run test:browser`, or one suite with `npm run test:lab` (Scenes panel, collections and sync) or `npm run test:manager` (tag management).
+
+- **Linux**: put `ffmpeg` and `ffprobe` on the PATH, or set `FFMPEG_EXE` and `FFPROBE_EXE`. Install Playwright outside this repository and point `NODE_PATH` to its `node_modules` folder. Run `npx playwright install chromium` once.
+- **Windows**: Edge is used, with playwright-core, @ffmpeg-installer/win32-x64 and @ffprobe-installer/win32-x64 on `NODE_PATH`.
+
+```bash
+STASH_EXE=~/bin/stash NODE_PATH=~/bt-tests/node_modules npm run test:browser
+```
+
+Each run creates a new lab folder with its own database, videos and logs, in a temporary directory when started from the repository and in the current directory otherwise. The tests modify only that database and stop their own server. The folder is removed after a successful run and kept after a failure. Screenshots stay next to it. Set `BT_KEEP=1` to always keep it, `BT_CHANNEL` to use another installed browser such as `chrome`, and `BT_TEST_UI` to a folder of trusted UI plugins to test Better Filter next to them.
 
 Installation of 0.7.1 and the update to 0.8.0 were verified on Stash 0.32.1 in Docker using an isolated copy of the catalog and the published archives.
 

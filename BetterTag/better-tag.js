@@ -939,6 +939,13 @@
     const [view,go]=R.useState(wanted?'collections':'overview');
     // The router keeps this page mounted when only the address parameter changes.
     R.useEffect(()=>go(v=>wanted?'collections':v==='collections'?'overview':v),[wanted]);
+    // The page left before sets its own title once more on the next frame.
+    R.useEffect(()=>{
+      const name=()=>{document.title='Better Filter | Stash';};
+      name();
+      const frame=requestAnimationFrame(name);
+      return ()=>cancelAnimationFrame(frame);
+    },[]);
     const [items,setItems]=R.useState(()=>list('collections'));
     const [folder,filter]=R.useState('');
     const [error,warn]=R.useState('');

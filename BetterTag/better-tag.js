@@ -603,8 +603,15 @@
     R.useEffect(()=>{
       if(open) document.getElementById('bt-choice-'+index+'-'+cursor)?.scrollIntoView({block:'nearest'});
     },[cursor,index,open]);
+    // The field and the chosen tag replace each other, so focus has to follow.
+    const box=R.useRef(null),moved=R.useRef(false);
+    R.useEffect(()=>{
+      if(moved.current) box.current.querySelector('input,button').focus();
+      moved.current=false;
+    },[slot.id]);
     const selected=tags.find(tag=>tag.id===slot.id);
     function choose(tag) {
+      moved.current=true;
       update({id:tag?.id||'',name:tag?.name||''});
       search('');toggle(false);focus(0);
     }
@@ -617,7 +624,7 @@
     }
     return h('div',{className:'bt-slot'},
       h('strong',null,index+1),
-      h('div',{className:'bt-picker'},
+      h('div',{className:'bt-picker',ref:box},
         slot.id?h('button',{type:'button',className:'btn btn-secondary btn-sm bt-chosen',
           title:t('Remove tag','Retirer le tag'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
         h('input',{className:'text-input form-control form-control-sm',type:'search',autoComplete:'off',value:query,

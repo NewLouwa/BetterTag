@@ -9,6 +9,7 @@ function tool(name){
  return found;
 }
 const ffmpeg_path=tool('ffmpeg'),ffprobe_path=tool('ffprobe'),launch={channel:process.env.BT_CHANNEL||(win?'msedge':undefined),headless:true};
+if(!fs.existsSync(process.env.STASH_EXE||''))throw Error('Set STASH_EXE to a Stash executable');
 const root=fs.mkdtempSync(p.resolve('lab-')), dir=n=>p.join(root,n);
 console.log(root);
 const config={ffmpeg_path,ffprobe_path,stash:[{path:dir('media')}],database:dir('test.sqlite'),plugins_path:dir('plugins'),plugins:{},host:'127.0.0.1'};
@@ -32,13 +33,14 @@ if(coexist) {
 const port=35000+Math.floor(Math.random()*20000),url='http://127.0.0.1:'+port,wait=t=>new Promise(r=>setTimeout(r,t));
 const log=fs.openSync(dir('stash.log'),'w');
 const server=cp.spawn(process.env.STASH_EXE,['--config',dir('config.yml'),'--host','127.0.0.1','--port',String(port),'--nobrowser'],{cwd:root,windowsHide:true,stdio:['ignore',log,log]});
+let broken;server.on('error',e=>{broken=e;});
 async function gql(query,variables={}){
  const r=await fetch(url+'/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
  const a=await r.json();if(a.errors)throw Error(JSON.stringify(a.errors));return a.data;
 }
 let browser,page;
 (async()=>{
- for(let i=0;i<80;i++){if(server.exitCode!==null)throw Error('exit '+server.exitCode);try{await fetch(url);break}catch{await wait(200)}}
+ for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
  if(process.env.BT_MANAGER_ONLY==='1'){
@@ -47,7 +49,7 @@ let browser,page;
    return await require('./manage.cjs')({page,gql,url,wait});
  }
  const job=(await gql('mutation($i:ScanMetadataInput!){metadataScan(input:$i)}',{i:{paths:[dir('media')],scanGenerateCovers:false,scanGeneratePreviews:false,scanGeneratePhashes:false,scanGenerateSprites:false}})).metadataScan;
- for(let i=0;i<600;i++){await wait(200);const j=(await gql('{findJob(input:{id:"'+job+'"}){status}}')).findJob;if(!j||j.status==='FINISHED')break;}
+ for(let i=0;;i++){if(i===600)throw Error('Scan timed out');await wait(200);const j=(await gql('{findJob(input:{id:"'+job+'"}){status}}')).findJob;if(!j||j.status==='FINISHED')break;}
  const read=async()=> (await gql('{findScenes(filter:{per_page:-1}){scenes{id files{id basename size}}}}')).findScenes.scenes;
  let rows=await read(); console.log('scan',rows.length);assert.equal(rows.length,coexist?68:66);
  const find=n=>rows.find(s=>s.files[0].basename===n).id;
@@ -562,5 +564,9 @@ let browser,page;
  assert.deepEqual(errors,[]);
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{
  if(page)await page.screenshot({path:p.resolve('test.png')}).catch(()=>{});
- await browser?.close();server.kill();
+ await browser?.close();
+ if(server.pid&&server.exitCode===null&&server.kill())await new Promise(r=>server.once('exit',r));
+ // A failed run keeps its folder for diagnosis.
+ fs.closeSync(log);
+ if(!process.exitCode&&process.env.BT_KEEP!=='1')try{fs.rmSync(root,{recursive:true,force:true,maxRetries:10,retryDelay:200});}catch(e){console.log('Kept',root,e.code);}
 });

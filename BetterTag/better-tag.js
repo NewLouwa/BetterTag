@@ -699,6 +699,10 @@
   const onScenes=()=>/^\/scenes\/?$/.test(path());
   const route='/plugins/better-tag';
   const french=()=>localStorage.getItem('betterTag.lang')==='fr';
+  // Stored as plain text, not JSON: older versions read it that way.
+  const saveLanguage=fr=>{try {localStorage.setItem('betterTag.lang',fr?'fr':'en');return true;} catch {return false;}};
+  const languageButton=(fr,onClick)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-lang',onClick,
+    lang:fr?'en':'fr','aria-label':fr?'Switch to English':'Passer en français'},fr?'EN':'FR');
   const plainClick=e=>!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0;
   const hex=bytes=>Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
   const nativeRanking=draft=>({...draft,ranking:{...draft.ranking,order:'native'}});
@@ -869,12 +873,13 @@
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
   const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list});
-  function LibraryLinks({tags=false,collections=false}) {
+  function LibraryLinks({tags=false,collections=false,onLanguage=()=>{}}) {
+    const [,update]=R.useReducer(n=>n+1,0);
     const fr=french();
     const link=(href,label,current=false,extra={})=>h('a',{href:base+href,
       className:'btn btn-sm '+(current?'btn-primary':'btn-secondary'),
       'aria-current':current?'page':undefined,...extra},label);
-    return h('nav',{className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
+    return h('nav',{lang:fr?'fr':'en',className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
       style:{gap:'.5rem'},'aria-label':'Better Filter'},
       tags&&h('strong',{className:'mr-2'},'Better Filter'),
       link(route,fr?'Gestion':'Management',!tags&&!collections),
@@ -882,7 +887,8 @@
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
       link('/scenes',fr?'Classer par tags':'Rank by tags',false,{onClick:e=>{
         if(plainClick(e))write(sessionStorage,'openWeights',true);
-      }}));
+      }}),
+      languageButton(fr,()=>{onLanguage(saveLanguage(!fr));update();}));
   }
   api.patch.after('FilteredTagList',(...args)=>{
     const result=args.pop();
@@ -977,8 +983,9 @@
             h('label',{key:k},label,h('input',{className:'text-input form-control',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
             h('button',{className:'btn btn-primary btn-sm'},t('Save','Enregistrer')),btn(t('Cancel','Annuler'),()=>edit(null)))));
     }
-    return h('main',{className:'container bt-library'},
-      h('h2',null,'Better Filter'),h(LibraryLinks,{collections:view==='collections'}),
+    return h('main',{className:'container bt-library',lang:french()?'fr':'en'},
+      h('h2',null,'Better Filter'),h(LibraryLinks,{collections:view==='collections',
+        onLanguage:saved=>{warn(saved?'':t('Storage unavailable','Stockage indisponible'));update();}}),
       view!=='collections'&&h(Manager,{t,items,view,go}),
       h('div',{hidden:view!=='collections'},
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
@@ -1400,7 +1407,7 @@
             button(t('☆ Save','☆ Enregistrer'),savePreset))));
     }
     const filtering=filter.count()||active?.range.age||active?.draft.min||active?.draft.max||current||active?.range.logic||active?.range.video||active?.draft.storage;
-    return h('form',{className:'bt-size'+(fold?' bt-fold':''),onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
+    return h('form',{className:'bt-size'+(fold?' bt-fold':''),lang:fr?'fr':'en',onSubmit:e=>{e.preventDefault();if(tab==='tags')submit(draft);else submitFields();}},
       button((fold?'▸ ':'▾ ')+'Better Filter',toggle,false,'bt-toggle'),
       fold&&current&&h('span',null,period===1?t('Today','Aujourd’hui'):period?period+t(' days',' jours'):
         matches&&rule.from?rule.from+' → '+rule.to:current.value.value),
@@ -1421,11 +1428,7 @@
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
       h('div',{className:'bt-head-end'},
         chips.length>0&&button(t('Reset','Réinitialiser'),reset,false,'bt-reset'),
-        button(fr?'EN':'FR',()=>{
-          // Stored as plain text, not JSON: older versions read it that way.
-          try {localStorage.setItem('betterTag.lang',fr?'en':'fr');} catch {return warn('storage');}
-          language(!fr);
-        },false,'bt-lang')),
+        languageButton(fr,()=>saveLanguage(!fr)?language(!fr):warn('storage'))),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),

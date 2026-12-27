@@ -1,5 +1,6 @@
 .bt-size { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; margin:.4rem 0 .65rem; padding:.45rem .65rem; border:1px solid rgba(140,155,168,.35); border-radius:.35rem }
 .bt-size input.form-control { width:7rem }
+.bt-size .bt-row input.form-control { width:10rem }
 .bt-size select.form-control { width:auto }
 /* Room for the arrow that Stash draws in every select. */
 :is(.bt-size,.bt-library) select.form-control { padding-right:1.1rem }
@@ -40,7 +41,6 @@
 .bt-fold > :not(.bt-toggle):not(span) { display:none }
 .bt-row { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; width:100%; border-top:1px solid rgba(140,155,168,.25); padding-top:.45rem }
 .bt-calendar label, .bt-save { display:flex; align-items:center; gap:.4rem; margin:0 }
-.bt-size .bt-row input.form-control { width:10rem }
 .bt-filters { width:100%; min-width:0; font-size:.9rem }
 .bt-line { display:flex; align-items:flex-start; gap:.4rem .8rem; padding:.4rem 0; min-width:0 }
 .bt-line-label { flex:0 0 8.5rem; padding-top:.3rem; font-weight:600; opacity:.85 }

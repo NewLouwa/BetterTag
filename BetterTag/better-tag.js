@@ -1012,7 +1012,7 @@
         h('div',{className:'bt-grid-body'},
           h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite ','Favori ')+x.name,'aria-pressed':!!x.star}),h('h3',{className:'h6 mb-0 font-weight-bold'},x.name)),
           x.folder&&h('small',null,x.folder),x.description&&h('div',null,x.description),
-          data?h(R.Fragment,null,h('span',null,data.count+t(' scenes · ',' scènes · ')+librarySize(data.bytes,french())+(data.unknown?' + ?':'')),
+          data?h(R.Fragment,null,h('span',null,data.count+(data.count===1?t(' scene',' scène'):t(' scenes',' scènes'))+' · '+librarySize(data.bytes,french())+(data.unknown?' + ?':'')),
             h('small',null,t('Last result ','Dernier résultat ')+new Date(data.at).toLocaleString(french()?'fr':'en')),
             fresh>0&&btn('+'+fresh+t(' new · Mark seen',(fresh===1?' nouveauté':' nouveautés')+' · Marquer comme vues'),()=>{
               if(write(localStorage,'seen.'+x.id,ids))update();else warn(t('Storage full','Stockage saturé'));
@@ -1505,8 +1505,9 @@
           t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
         (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||active.draft.max?(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ':''),
         status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
-          status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):'')+
-            (status.ageless?' · '+status.ageless+t(' without known age excluded',' sans âge connu exclues'):''):
+          status.count+(status.count===1?t(' scene',' scène'):t(' scenes',' scènes'))+
+            (status.unknown?' · '+status.unknown+t(' unknown excluded',status.unknown===1?' inconnue exclue':' inconnues exclues'):'')+
+            (status.ageless?' · '+status.ageless+t(' without known age excluded',' sans âge connu exclue'+(status.ageless===1?'':'s')):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
       chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove,edit],i)=>edit?

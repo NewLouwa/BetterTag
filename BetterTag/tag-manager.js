@@ -108,6 +108,7 @@
     const fields=base+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
     const sceneFields='id tags{id} updated_at';
     const metadata=' sort_name ignore_auto_tag stash_ids{endpoint stash_id} custom_fields';
+    const byName=rows=>[...rows].sort((a,b)=>a.name.localeCompare(b.name));
     const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
     const state=t=>({name:t.name,aliases:sorted(t.aliases),parent_ids:ids(t.parents),favorite:t.favorite,description:t.description||''});
     const snapshot=t=>({...state(t),updated_at:t.updated_at,children:ids(t.children),uses:counts.map(k=>t[k+'_count'])});
@@ -120,7 +121,7 @@
         if(!r.tags.length&&rows.length<r.count)throw Error('stale');
         for(const tag of r.tags){if(seen.has(tag.id))throw Error('stale');seen.add(tag.id);rows.push(tag);}
         if(progress(rows.length,r.count)===false)throw Error('stop');
-        if(rows.length>=r.count)return rows.sort((a,b)=>a.name.localeCompare(b.name));
+        if(rows.length>=r.count)return byName(rows);
       }
     }
     async function tagById(id){
@@ -204,6 +205,7 @@
         (await request('mutation BTEdit($input:TagUpdateInput!){tagUpdate(input:$input){'+base+'}}',{input})).tagUpdate;
       if(!updated||!same(pick(scene?sceneState(updated):state(updated),Object.keys(c.after)),c.after))throw Error('stale');
       c.done=updated.updated_at;
+      return updated;
     }
     function useActions(t,onFinish){
       const [plan,preview]=R.useState(null),[notice,say]=R.useState(''),[working,lock]=R.useState(false);
@@ -244,10 +246,11 @@
           if(irreversible)download('backup-'+op.at,op);
           preview(null);
           let n=0,error='';
+          const rows=[];
           try{
             for(const c of op.changes){
               if(stop.current)break;
-              await applyOne(op.kind,c);n++;
+              rows.push(await applyOne(op.kind,c));n++;
               c.applied=true;
               say(n+' / '+op.changes.length);
               if(n%10===0){journal(op);await new Promise(r=>setTimeout(r,30));}
@@ -256,7 +259,8 @@
           try{journal(op);}catch(e){error=error||message(e);}
           reset();
           say(n+' / '+op.changes.length+' '+t('applied','appliquées')+' '+(stop.current?message(Error('stop')):error));
-          onFinish();
+          // Hierarchy edits also change other tags, and a failure means the list is out of date.
+          onFinish(op.kind==='tag'&&!error&&!op.changes.some(c=>c.after.parent_ids)&&rows);
         });
       }
       const report=h('div',{className:'btm-report'},
@@ -313,7 +317,12 @@
       const [collapsed,fold]=R.useState([]);
       const [sort,order]=R.useState(()=>read(localStorage,'tagSort','name'));
       const [target,dest]=R.useState(''),[drag,dragging]=R.useState('');
-      const actions=useActions(t,()=>{mark([]);compare(null);measure(null);branch({});reload(x=>x+1);});
+      const actions=useActions(t,rows=>{
+        mark([]);compare(null);measure(null);
+        if(!rows){branch({});return reload(x=>x+1);}
+        const edited=new Map(rows.map(x=>[x.id,x]));
+        setTags(old=>byName(old.map(x=>({...x,...edited.get(x.id)}))));
+      });
       const {run,propose,report,working,plan}=actions;
       const fr=localStorage.getItem('betterTag.lang')==='fr';
       const names={overview:t('Overview','Vue d’ensemble'),tags:t('Tags','Étiquettes'),clean:t('Cleanup','Nettoyage'),

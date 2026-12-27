@@ -389,7 +389,7 @@
       saving:options?r.files.reduce((sum,f)=>sum+estimatedSaving(f,options.target),0):null}])):null;
     return {...(smart?.id?.startsWith('custom-')?{members:result.map(x=>Number(x.id)),partial:result.some(x=>x.bytes==null)}:{}),cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
       ids:page.map(r=>Number(r.id)),
-      stats:options?summarize(result,options.target):null,
+      get stats() {return options?summarize(result,options.target):null;},
       unknown:rows.filter(r=>r.bytes==null&&(lo!=null||hi!=null)).length};
   }
   async function collect(read,progress) {
@@ -524,7 +524,7 @@
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown,stats,cards,members,partial}=select(cache.rows,range,filter,catalog,tracks);
+        const {ids,count,filesize,unknown,cards,members,partial}=select(cache.rows,range,filter,catalog,tracks);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -538,7 +538,7 @@
           if(!list('seen.'+id,null))write(localStorage,'seen.'+id,members);
           write(localStorage,'result.'+id,{ids:members,count,bytes:filesize,unknown:partial,at:Date.now()});
         }
-        report({unknown,count,stats,cards,at:Date.now()});
+        report({unknown,count,cards,at:Date.now()});
         return {data:{findScenes:{__typename:'FindScenesResultType',count,filesize,duration:null,scenes}}};
       }
       load().catch(err=>{

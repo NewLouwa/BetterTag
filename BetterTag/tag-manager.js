@@ -423,8 +423,18 @@
         return ()=>{live=false;};
       },[refresh]);
       R.useEffect(()=>{more(40);},[issue,query,view]);
-      const compared=R.useRef(),wanted=R.useRef('');
+      const compared=R.useRef(),wanted=R.useRef(''),root=R.useRef(),asked=R.useRef(),dropped=R.useRef(),toStats=R.useRef(false);
       R.useEffect(()=>{compared.current?.focus();},[comparison]);
+      const focusOn=el=>(el?.isConnected?el:root.current.querySelector('input.text-input'))?.focus();
+      // The pair that was under the keyboard is gone: go on with the one that took its place.
+      R.useEffect(()=>{
+        if(!dropped.current)return;
+        const {cls,at}=dropped.current,buttons=root.current.querySelectorAll('.'+cls);
+        dropped.current=null;focusOn(buttons[Math.min(at,buttons.length-1)]);
+      },[skipped,ignored]);
+      R.useEffect(()=>{
+        if(view==='stats'&&toStats.current){toStats.current=false;root.current.querySelector('.btm-subject')?.focus();}
+      },[view]);
       const map=R.useMemo(()=>new Map(tags.map(x=>[x.id,x])),[tags]);
       const graph=R.useMemo(()=>treeFlags(tags),[tags]);
       const pairs=R.useMemo(()=>duplicatePairs(tags),[tags]);
@@ -474,7 +484,7 @@
           btn(x.favorite?'★':'☆',()=>prepare([x.id],x.favorite?'unfavorite':'favorite'),'btm-star',working,{'aria-label':t('Favorite ','Favori ')+x.name,'aria-pressed':x.favorite}),
           h('a',{className:'btm-name',href:base+'/tags/'+x.id},x.name),
           x.aliases.length>0&&h('small',null,x.aliases.join(' · ')),
-          scenesLink(x),btn(t('Stats','Stats'),()=>showStats(x),'btm-stats',working,{'aria-label':'Stats '+x.name}));
+          scenesLink(x),btn(t('Stats','Stats'),()=>{toStats.current=true;showStats(x);},'btm-stats',working,{'aria-label':'Stats '+x.name}));
       }
       function prepare(list,mode,param=value){
         run(async()=>{
@@ -543,8 +553,9 @@
             t('Skipped, still linked or used by a saved rule: ','Ignorées, encore liées ou utilisées par une règle enregistrée : ')+brief(refused):modes.find(m=>m[0]===mode)[1]);
         });
       }
-      function inspect(a,b){
+      function inspect(a,b,opener){
         if(!a||!b||a.id===b.id)return;
+        if(opener)asked.current=opener;
         run(async()=>{
           const left=await tagById(a.id),right=await tagById(b.id);
           const one=ids(await scenesFor(a.id)),two=ids(await scenesFor(b.id));
@@ -574,7 +585,7 @@
           !!blocked&&h('p',{className:'text-warning'},t('Detach source hierarchy or update local rules first. ','Détache la hiérarchie source ou corrige les règles locales. ')+links.join(', ')),
           row(btn(t('Reverse','Inverser'),()=>inspect(right,left),'',working),
             btn(t('Review merge','Préparer la fusion'),merge,'btm-merge',!!blocked||working),
-            btn(t('Close','Fermer'),()=>compare(null))));
+            btn(t('Close','Fermer'),()=>{compare(null);focusOn(asked.current);},'btm-close')));
       }
       function table(){
         const chosen=tags.filter(x=>selection.includes(x.id));
@@ -591,7 +602,7 @@
             ['parent','detach'].includes(action)?select(value,enter,options(tags,'Parent'),'Parent','btm-param'):
               ['alias','rename','description'].includes(action)&&textBox(value,enter,action==='description'?'Description':t('Value or prefix {name}','Valeur ou préfixe {name}'),'btm-param'),
             btn(t('Preview','Aperçu'),()=>prepare(selection,action),'btm-preview',!selection.length||working),
-            chosen.length===2&&btn(t('Compare / merge','Comparer / fusionner'),()=>inspect(...chosen),'btm-compare',working),
+            chosen.length===2&&btn(t('Compare / merge','Comparer / fusionner'),e=>inspect(...chosen,e.currentTarget),'btm-compare',working),
             h('a',{href:base+'/tags/new',className:'btn btn-sm btn-secondary'},t('New tag','Nouvelle étiquette'))),
           action==='delete'&&h('small',null,t('Only unattached tags without hierarchy or local references.','Uniquement sans association, hiérarchie ou référence locale.')),
           comparisonBox(),nothing(filtered),...filtered.slice(0,limit).map(x=>tagRow(x,true)),loadMore(filtered));
@@ -603,16 +614,17 @@
         const reasons={spelling:t('Case, accents or punctuation','Casse, accents ou ponctuation'),plural:t('Possible plural','Pluriel possible'),
           alias:t('Alias overlap','Alias commun'),variant:t('Known variant or translation','Variante ou traduction connue')};
         const list=pairs.filter(p=>!ignored.includes(p.key)&&!skipped.includes(p.key)&&(found(p.a)||found(p.b)));
+        const drop=(cls,at,fn)=>{dropped.current={cls,at};fn();};
         return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+(list.length===1?t('possible pair','paire possible'):t('possible pairs','paires possibles'))),
           btn(t('Reset ignored','Réafficher les paires ignorées'),()=>{skip([]);ignore([]);write(localStorage,'ignored',[]);})),
           h('small',null,t('Heuristic scores, not probabilities. Only merge after reviewing the pair.','Scores indicatifs. Vérifie chaque paire avant de fusionner.')),
-          comparisonBox(),nothing(list),...list.slice(0,limit).map(p=>{
+          comparisonBox(),nothing(list),...list.slice(0,limit).map((p,at)=>{
             const button=(label,fn,cls,disabled)=>btn(label,fn,cls,disabled,{'aria-label':label+' '+p.a.name+t(' and ',' et ')+p.b.name});
             return h('div',{key:p.key,className:'btm-line'},
               h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
-              button(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
-              button(t('Ignore','Ignorer'),()=>skip([...skipped,p.key]),'btm-ignore'),
-              button(t('Hide permanently','Ne plus proposer'),()=>{const next=unique([...stored('ignored'),p.key]);write(localStorage,'ignored',next);ignore(next);},'btm-hide'));
+              button(t('Compare','Comparer'),e=>inspect(p.a,p.b,e.currentTarget),'btm-compare',working),
+              button(t('Ignore','Ignorer'),()=>drop('btm-ignore',at,()=>skip([...skipped,p.key])),'btm-ignore'),
+              button(t('Hide permanently','Ne plus proposer'),()=>drop('btm-hide',at,()=>{const next=unique([...stored('ignored'),p.key]);write(localStorage,'ignored',next);ignore(next);}),'btm-hide'));
           }),loadMore(list));
       }
       function tree(){
@@ -694,7 +706,7 @@
             row(...items.filter(x=>x.star).map(x=>h('button',{type:'button',className:'btn btn-sm btn-secondary',key:x.id,
               onClick:()=>{if(write(sessionStorage,'pending',x.id))location.assign(base+'/scenes');}},x.name)))));
       }
-      return h('section',{className:'btm'},
+      return h('section',{className:'btm',ref:root},
         row(...Object.entries(names).map(([key,label])=>h('button',{key,type:'button',className:'btn btn-sm btm-'+key+' '+(view===key?'btn-primary':'btn-secondary'),
           'aria-pressed':view===key,disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
           btn(t('Refresh','Actualiser'),()=>{measure(null);compare(null);mark([]);reload(n=>n+1);},'',working||!!plan)),

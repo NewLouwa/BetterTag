@@ -116,9 +116,7 @@
     }).map(x=>x.name);
   }
   if(typeof window==='undefined'){module.exports={norm,csvCell,readable,undone,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
-  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
-    french=()=>localStorage.getItem('betterTag.lang')==='fr',directory,
-    list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
+  window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base,french,list:stored,directory}){
     const basic='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
     const fields=basic+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
     const sceneFields='id title tags{id} updated_at';

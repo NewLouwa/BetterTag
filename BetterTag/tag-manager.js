@@ -467,7 +467,7 @@
       const sceneCount=n=>n+' '+(n===1?t('scene','scène'):t('scenes','scènes'));
       const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',
         onClick:e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){write(sessionStorage,'size',null);write(sessionStorage,'period',null);}},
-        href:base+window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},sceneCount(x.scene_count));
+        href:base+window.PluginApi.utils.NavUtils.makeTagScenesUrl(x),'aria-label':sceneCount(x.scene_count)+' · '+x.name},sceneCount(x.scene_count));
       function tagRow(x,checkbox=false){
         return h('div',{className:'btm-line',key:x.id},
           checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
@@ -606,11 +606,14 @@
         return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+(list.length===1?t('possible pair','paire possible'):t('possible pairs','paires possibles'))),
           btn(t('Reset ignored','Réafficher les paires ignorées'),()=>{skip([]);ignore([]);write(localStorage,'ignored',[]);})),
           h('small',null,t('Heuristic scores, not probabilities. Only merge after reviewing the pair.','Scores indicatifs. Vérifie chaque paire avant de fusionner.')),
-          comparisonBox(),nothing(list),...list.slice(0,limit).map(p=>h('div',{key:p.key,className:'btm-line'},
-            h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
-            btn(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
-            btn(t('Ignore','Ignorer'),()=>skip([...skipped,p.key])),
-            btn(t('Hide permanently','Ne plus proposer'),()=>{const next=unique([...stored('ignored'),p.key]);write(localStorage,'ignored',next);ignore(next);}))),loadMore(list));
+          comparisonBox(),nothing(list),...list.slice(0,limit).map(p=>{
+            const button=(label,fn,cls,disabled)=>btn(label,fn,cls,disabled,{'aria-label':label+' '+p.a.name+t(' and ',' et ')+p.b.name});
+            return h('div',{key:p.key,className:'btm-line'},
+              h('strong',null,p.score+' / 100'),h('span',null,p.a.name+' ↔ '+p.b.name),h('small',null,reasons[p.reason]),
+              button(t('Compare','Comparer'),()=>inspect(p.a,p.b),'btm-compare',working),
+              button(t('Ignore','Ignorer'),()=>skip([...skipped,p.key]),'btm-ignore'),
+              button(t('Hide permanently','Ne plus proposer'),()=>{const next=unique([...stored('ignored'),p.key]);write(localStorage,'ignored',next);ignore(next);},'btm-hide'));
+          }),loadMore(list));
       }
       function tree(){
         const visible=[],visited=new Set();

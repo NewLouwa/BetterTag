@@ -30,16 +30,24 @@ if(coexist) {
  fs.appendFileSync(dir('media/Silent.webm'),Buffer.alloc(80000));
  cp.execFileSync(ffmpeg_path,'-loglevel error -f lavfi -i sine=frequency=330:duration=6 -c:a aac'.split(' ').concat(dir('media/Tone.mp4')));
 }
-const port=35000+Math.floor(Math.random()*20000),url='http://127.0.0.1:'+port,wait=t=>new Promise(r=>setTimeout(r,t));
+const wait=t=>new Promise(r=>setTimeout(r,t));
 const log=fs.openSync(dir('stash.log'),'w');
-const server=cp.spawn(process.env.STASH_EXE,['--config',dir('config.yml'),'--host','127.0.0.1','--port',String(port),'--nobrowser'],{cwd:root,windowsHide:true,stdio:['ignore',log,log]});
-let broken;server.on('error',e=>{broken=e;});
+let server,broken,url;
+async function start(){
+ const net=require('node:net').createServer();
+ const port=await new Promise((r,x)=>net.on('error',x).listen(0,'127.0.0.1',()=>r(net.address().port)));
+ await new Promise(r=>net.close(r));
+ url='http://127.0.0.1:'+port;
+ server=cp.spawn(process.env.STASH_EXE,['--config',dir('config.yml'),'--host','127.0.0.1','--port',String(port),'--nobrowser'],{cwd:root,windowsHide:true,stdio:['ignore',log,log]});
+ server.on('error',e=>{broken=e;});
+}
 async function gql(query,variables={}){
  const r=await fetch(url+'/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
  const a=await r.json();if(a.errors)throw Error(JSON.stringify(a.errors));return a.data;
 }
 let browser,page;
 (async()=>{
+ await start();
  for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
@@ -578,7 +586,7 @@ let browser,page;
 })().catch(async e=>{console.error(e.stack.slice(0,700));process.exitCode=1}).finally(async()=>{
  if(page)await page.screenshot({path:p.resolve('test.png')}).catch(()=>{});
  await browser?.close();
- if(server.pid&&server.exitCode===null&&server.kill())await new Promise(r=>server.once('exit',r));
+ if(server?.pid&&server.exitCode===null&&server.kill())await new Promise(r=>server.once('exit',r));
  // A failed run keeps its folder for diagnosis.
  fs.closeSync(log);
  if(!process.exitCode&&process.env.BT_KEEP!=='1')try{fs.rmSync(root,{recursive:true,force:true,maxRetries:10,retryDelay:200});}catch(e){console.log('Kept',root,e.code);}

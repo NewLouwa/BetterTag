@@ -74,6 +74,10 @@
     return {count:rows.length,studios:studios.size,people:people.size,played,bytes,missing,seconds,quality,months,
       related:[...other].sort((a,b)=>b[1]-a[1]).slice(0,12)};
   }
+  // Spreadsheets split on ; in some languages, which can start a new cell inside a quoted value.
+  function csvCell(value){
+    return '"'+String(value??'').replace(/(^|[;\t\r\n])([\s"]*)(?=[=+@-])/g,"$1$2'").replaceAll('"','""')+'"';
+  }
   // Tells whether a name or alias belongs to a tag other than the given one.
   function nameIndex(tags){
     const owners=new Map();
@@ -96,7 +100,7 @@
       return visit(x.native);
     }).map(x=>x.name);
   }
-  if(typeof window==='undefined'){module.exports={nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
+  if(typeof window==='undefined'){module.exports={csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const base='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
@@ -149,12 +153,8 @@
       const a=document.createElement('a');a.href=url;a.download='BetterTag-'+name+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     }
     function exportTags(list){
-      const cell=value=>{
-        const text=String(value??'');
-        return '"'+(/^[\s]*[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"';
-      };
       const rows=list.map(t=>[t.id,t.name,t.description,t.aliases.join(' | '),ids(t.parents).join('|'),t.favorite,...counts.map(k=>t[k+'_count'])]);
-      download('tags','\uFEFF'+[['id','name','description','aliases','parents','favorite',...counts],...rows].map(r=>r.map(cell).join(',')).join('\r\n'),true);
+      download('tags','\uFEFF'+[['id','name','description','aliases','parents','favorite',...counts],...rows].map(r=>r.map(csvCell).join(',')).join('\r\n'),true);
     }
     const btn=(label,onClick,cls='',disabled=false)=>h('button',{type:'button',className:'btn btn-sm btn-secondary '+cls,onClick,disabled},label);
     const row=(...parts)=>h('div',{className:'btm-row'},...parts);

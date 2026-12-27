@@ -379,7 +379,8 @@
     return {...(smart?.id?.startsWith('custom-')?{members:result.map(x=>Number(x.id)),partial:result.some(x=>x.bytes==null)}:{}),cards,count:result.length,filesize:Number(result.reduce((sum,r)=>sum+(r.bytes??0n),0n)),
       ids:page.map(r=>Number(r.id)),
       get stats() {return options?summarize(result,options.target):null;},
-      unknown:rows.filter(r=>r.bytes==null&&(lo!=null||hi!=null)).length};
+      unknown:rows.filter(r=>r.bytes==null&&(lo!=null||hi!=null)).length,
+      ageless:rows.filter(r=>age&&!r.ages?.length).length};
   }
   async function collect(read,progress) {
     const rows=[], seen=new Set();
@@ -544,7 +545,7 @@
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
-        const {ids,count,filesize,unknown,cards,members,partial}=select(cache.rows,range,filter,catalog,tracks);
+        const {ids,count,filesize,unknown,ageless,cards,members,partial}=select(cache.rows,range,filter,catalog,tracks);
         let scenes=[];
         if (ids.length) {
           const data=(await query(op.query,{scene_ids:ids})).data.findScenes;
@@ -558,7 +559,7 @@
           if(!list('seen.'+id,null))write(localStorage,'seen.'+id,members);
           write(localStorage,'result.'+id,{ids:members,count,bytes:filesize,unknown:partial,at:Date.now()});
         }
-        report({unknown,count,cards,at:Date.now()});
+        report({unknown,ageless,count,cards,at:Date.now()});
         return {data:{findScenes:{__typename:'FindScenesResultType',count,filesize,duration:null,scenes}}};
       }
       load().catch(err=>{
@@ -1463,7 +1464,8 @@
           t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
         (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||active.draft.max?(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ':''),
         status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
-          status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):''):
+          status.count+t(' scenes',' scènes')+(status.unknown?' · '+status.unknown+t(' unknown excluded',' inconnues exclues'):'')+
+            (status.ageless?' · '+status.ageless+t(' without known age excluded',' sans âge connu exclues'):''):
           status.total!=null?status.n+' / '+status.total:'…'),
       active&&button(t('Refresh','Actualiser'),()=>submit(active.draft,true)),
       chips.length>0&&h('span',{className:'bt-chips'},...chips.map(([label,remove,edit],i)=>edit?

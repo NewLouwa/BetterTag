@@ -249,10 +249,11 @@
               if(stop.current)break;
               await applyOne(op.kind,c);n++;
               c.applied=true;
-              journal(op);say(n+' / '+op.changes.length);
-              if(n%10===0)await new Promise(r=>setTimeout(r,150));
+              say(n+' / '+op.changes.length);
+              if(n%10===0){journal(op);await new Promise(r=>setTimeout(r,30));}
             }
           }catch(e){error=message(e);}
+          try{journal(op);}catch(e){error=error||message(e);}
           reset();
           say(n+' / '+op.changes.length+' '+t('applied','appliquées')+' '+(stop.current?message(Error('stop')):error));
           onFinish();

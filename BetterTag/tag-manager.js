@@ -8,7 +8,8 @@
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const counts=['scene','scene_marker','image','gallery','performer','studio','group'];
   const unused=t=>counts.every(k=>t[k+'_count']===0);
-  const bare=t=>unused(t)&&!t.parents.length&&!t.children.length;
+  const bare=t=>unused(t)&&!linked(t);
+  const linked=t=>t.parents.length>0||t.children.length>0;
   const sorted=a=>unique(a).sort();
   const ids=arr=>sorted(arr.map(x=>x.id));
   function duplicatePairs(tags){
@@ -164,6 +165,8 @@
     const panel=(...parts)=>h('div',{className:'btm-box'},...parts);
     const options=(tags,label)=>[['',label],...tags.map(t=>[t.id,t.name])];
     const counter=(value,name)=>h('div',{className:'btm-metric'},h('strong',null,value),h('small',null,name));
+    const brief=names=>names.slice(0,5).join(', ')+(names.length>5?' +'+(names.length-5):'');
+    const unsafe=names=>Object.assign(Error('unsafe'),{names});
     const side=(text,data)=>text??JSON.stringify(data);
     const change=(item,before,after)=>({id:item.id,label:item.name||'#'+item.id,before,after,stamp:item.updated_at});
     function readHistory(){return stored('operations').filter(x=>Array.isArray(x.changes));}
@@ -205,13 +208,13 @@
       const [plan,preview]=R.useState(null),[notice,say]=R.useState(''),[working,lock]=R.useState(false);
       const stop=R.useRef(false),running=R.useRef(false);
       R.useEffect(()=>()=>{stop.current=true;},[]);
-      function message(e){return ({
+      function message(e){return (({
         stale:t('Changed since preview. Reload and review.','Données modifiées. Recharge et vérifie.'),
         unsafe:t('Blocked by links, hierarchy or local saved rules.','Opération bloquée par des liens, la hiérarchie ou des règles enregistrées.'),
         invalid:t('Check the selection, values and possible duplicates.','Vérifie la sélection, les valeurs et les doublons.'),
         quota:t('Local history full. Export your history before continuing.','Historique local plein. Exporte ton historique avant de continuer.'),
         stop:t('Stopped','Arrêt demandé')
-      })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.');}
+      })[e.message]||t('Stash request failed. Refresh to check the current state.','Échec de la requête Stash. Actualise pour vérifier l’état actuel.'))+(e.names?' '+brief(e.names):'');}
       async function run(fn){
         if(running.current)return;
         running.current=true;stop.current=false;lock(true);say('');
@@ -366,13 +369,12 @@
             if(list.length<2||!list.includes(param))throw Error('invalid');
             const destination=await tagById(param),sources=[];
             const links={},all=new Set();
+            const blocked=list.filter(id=>id!==param&&(linked(map.get(id))||refs(id).length)).map(tagName);
+            if(blocked.length)throw unsafe(blocked);
             for(const id of list){
               const tag=id===param?destination:await tagById(id);
               if(!same(snapshot(tag),snapshot(map.get(id))))throw Error('stale');
-              if(id!==param){
-                if(tag.parents.length||tag.children.length||refs(id).length)throw Error('unsafe');
-                sources.push(tag);
-              }
+              if(id!==param)sources.push(tag);
               links[id]=ids(await scenesFor(id));
               links[id].forEach(scene=>all.add(scene));
             }
@@ -382,14 +384,14 @@
               1,all.size+t(' scenes after merging. Destination image and custom fields take priority.',
                 ' scènes après fusion. Image et champs personnalisés de la cible prioritaires.'));
           }
-          const changes=[],names=new Set(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
+          const changes=[],refused=[],names=new Set(),taken=nameIndex(['rename','alias'].includes(mode)?tags:[]);
           for(const id of list){
             const x=map.get(id);
             if(!x)throw Error('stale');
             const before=state(x),v=param.trim();
             let patch;
             if(mode==='delete'){
-              if(!bare(x)||refs(id).length)throw Error('unsafe');
+              if(!bare(x)||refs(id).length){refused.push(x.name);continue;}
               const tag=await tagById(id);
               if(!same(snapshot(tag),snapshot(x)))throw Error('stale');
               changes.push({...change(x,{},{}),guard:snapshot(x),backup:tag,summary:t('Delete permanently','Supprimer définitivement')});
@@ -397,7 +399,7 @@
             }
             if(mode==='favorite'||mode==='unfavorite')patch={favorite:mode==='favorite'};
             else if(mode==='parent'||mode==='detach'){
-              if(!map.has(v)||mode==='parent'&&(v===id||graph.all.get(v).has(id)))throw Error('unsafe');
+              if(!map.has(v)||mode==='parent'&&(v===id||graph.all.get(v).has(id)))throw unsafe([x.name]);
               patch={parent_ids:mode==='parent'?sorted([...before.parent_ids,v]):before.parent_ids.filter(p=>p!==v)};
             }else if(mode==='rename'){
               const name=v.split('{name}').join(x.name).trim();
@@ -413,7 +415,9 @@
             const parents=o=>o.parent_ids?.map(tagName).join(', ')||(o.parent_ids?'—':undefined);
             changes.push({...change(x,old,patch),from:parents(old),to:parents(patch)});
           }
-          propose(mode==='delete'?'delete':'tag',changes,list.length,mode);
+          if(refused.length&&!changes.length)throw unsafe(refused);
+          propose(mode==='delete'?'delete':'tag',changes,list.length,refused.length?
+            t('Skipped, still linked or used by a saved rule: ','Ignorées, encore liées ou utilisées par une règle enregistrée : ')+brief(refused):mode);
         });
       }
       function inspect(a,b){

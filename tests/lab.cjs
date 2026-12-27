@@ -6,7 +6,8 @@ function tool(name){
  const found=process.env[name.toUpperCase()+'_EXE']||(win?require.resolve('@'+name+'-installer/win32-x64/'+name+'.exe'):
   process.env.PATH.split(p.delimiter).map(d=>p.join(d,name)).find(f=>fs.existsSync(f)));
  if(!found)throw Error('Install '+name+' or set '+name.toUpperCase()+'_EXE');
- return found;
+ // Tests change directory, and Stash runs in another one.
+ return p.resolve(found);
 }
 const ffmpeg_path=tool('ffmpeg'),ffprobe_path=tool('ffprobe'),launch={channel:process.env.BT_CHANNEL||(win?'msedge':undefined),headless:true};
 const stash=p.resolve(process.env.STASH_EXE||'');

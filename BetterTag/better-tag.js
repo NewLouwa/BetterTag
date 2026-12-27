@@ -356,8 +356,7 @@
         if(value==null) return false;
         scores.set(r.id,value);
       }
-      return ((lo==null&&hi==null&&(options||tags||smart||video||logic||age))||
-      (r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options))&&
+      return ((lo==null&&hi==null)||(r.bytes!=null&&(lo==null||r.bytes>=lo)&&(hi==null||r.bytes<=hi)))&&(!options||storageMatch(r,options))&&
         (!logic||logic.match(r));
     });
     if (filter.sort==='filesize') {

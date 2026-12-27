@@ -1072,9 +1072,10 @@
       listSelect.onSelectNone();
       setFilter(updateDate(filter,spec));
     }
-    // Refresh only the relative criterion we created. Respect edits in Stash.
+    const selected=listSelect.hasSelection||listSelect.selectedIds?.size>0;
+    // Refresh only the relative criterion we created. Respect edits in Stash and wait for the end of a selection.
     R.useEffect(()=>{
-      if (!period&&!monthly) return;
+      if ((!period&&!monthly)||selected) return;
       function tick() {
         if (document.visibilityState==='visible' && current.value.value!==(monthly?monthStart():since(period)))
           added(monthly?{month:true}:{days:period});
@@ -1083,7 +1084,7 @@
       const timer=setInterval(tick,30000);
       document.addEventListener('visibilitychange',tick);
       return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};
-    },[period,monthly,signature,filter]);
+    },[period,monthly,signature,filter,selected]);
     const [library,setLibrary]=R.useState(()=>list('collections'));
     const [tab,selectTab]=R.useState(()=>{
       const saved=read(localStorage,'tab',active?.draft.smart?'collections':'filters');
@@ -1098,7 +1099,6 @@
     const currentItem=[...templates,...library].find(x=>x.id===smart?.id);
     const collectionName=currentItem?.name||smart?.name;
     const isCustom=library.some(x=>x.id===smart?.id);
-    const selected=listSelect.hasSelection||listSelect.selectedIds?.size>0;
     const refreshAt=R.useRef(Date.now());
     R.useEffect(()=>{
       if(!smart) return;

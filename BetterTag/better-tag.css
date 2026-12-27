@@ -130,8 +130,6 @@
 .btm-line>* { max-width:100% }
 .btm-name { flex:1 1 8rem; color:inherit; font-weight:600 }
 .btm-line small { flex:1 1 9rem; opacity:.8 }
-.btm-line small:empty { display:none }
-.btm-line[draggable] > strong { flex:1 1 8rem }
 .btm-box,.btm-metric { min-width:0; padding:.85rem; border:1px solid rgba(140,155,168,.3); border-radius:.55rem; background:rgba(140,155,168,.055); margin:.7rem 0; overflow-wrap:anywhere }
 .btm-box h5 { margin-top:.4rem }
 .btm-columns,.btm-numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr)); gap:.65rem }

@@ -912,7 +912,8 @@
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
   const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list,
-    directory:()=>tagDirectory(api.utils.StashService.getClient())});
+    // Read afresh: a tag may have been created on Stash's own pages since the last read.
+    directory:()=>tagDirectory(api.utils.StashService.getClient(),true)});
   function LibraryLinks({tags=false,collections=false,onLanguage=()=>{}}) {
     const [,update]=R.useReducer(n=>n+1,0);
     const fr=french();

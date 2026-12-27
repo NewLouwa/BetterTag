@@ -50,7 +50,7 @@ module.exports=async function testManager({page,gql,url,wait}){
  await click('.btm-history');await click('.btm-restore');
  await page.locator('.btm-scroll').getByText('Outdoor → —').waitFor();await apply();
  await click('.btm-duplicates');await click('.btm-compare');
- await page.getByText(/1 shared scenes/).waitFor();
+ await page.getByText(/1 shared scene ·/).waitFor();
  await click('.btm-merge');await apply();
  const survivor=await info(b);assert.equal(survivor.scene_count,3);assert(survivor.aliases.includes('Outdoor'));
  console.log('PASS cycle blocked, hierarchy change, native merge and aliases');

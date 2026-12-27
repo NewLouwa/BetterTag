@@ -464,9 +464,10 @@
           }}finally{wanted.current='';}
         });
       }
+      const sceneCount=n=>n+' '+(n===1?t('scene','scène'):t('scenes','scènes'));
       const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',
         onClick:e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){write(sessionStorage,'size',null);write(sessionStorage,'period',null);}},
-        href:base+window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
+        href:base+window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},sceneCount(x.scene_count));
       function tagRow(x,checkbox=false){
         return h('div',{className:'btm-line',key:x.id},
           checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
@@ -495,8 +496,8 @@
             const [first,...extra]=sources;
             return propose('merge',[{...change(first,{},{}),extra,target:param,guard:snapshot(first),destGuard:snapshot(destination),
               summary:sources.map(x=>x.name).join(' + ')+' → '+destination.name,backup:{sources,destination,links}}],
-              1,all.size+t(' scenes after merging. Destination image and custom fields take priority.',
-                ' scènes après fusion. Image et champs personnalisés de la cible prioritaires.'));
+              1,sceneCount(all.size)+t(' after merging. Destination image and custom fields take priority.',
+                ' après fusion. Image et champs personnalisés de la cible prioritaires.'));
           }
           if(['parent','detach','rename','alias'].includes(mode)&&!param.trim())throw Error('missing');
           if(['rename','alias'].includes(mode)&&list.length>1&&!param.includes('{name}'))throw Error('format');
@@ -569,7 +570,7 @@
           ...[left,right].map(x=>h('p',{key:x.id},[x.name,...x.aliases].join(' · '),
             h('br'),counts.map(k=>labels[k]+' '+x[k+'_count']).join(' · '),h('br'),
             t('Parents: ','Parents : ')+related(x.parents)+' · '+t('Children: ','Enfants : ')+related(x.children))),
-          h('p',null,common+t(' shared scenes · ',' scènes communes · ')+union+t(' after merge',' après fusion')),
+          h('p',null,common+(common===1?t(' shared scene · ',' scène commune · '):t(' shared scenes · ',' scènes communes · '))+union+t(' after merge',' après fusion')),
           !!blocked&&h('p',{className:'text-warning'},t('Detach source hierarchy or update local rules first. ','Détache la hiérarchie source ou corrige les règles locales. ')+links.join(', ')),
           row(btn(t('Reverse','Inverser'),()=>inspect(right,left),'',working),
             btn(t('Review merge','Préparer la fusion'),merge,'btm-merge',!!blocked||working),
@@ -602,7 +603,7 @@
         const reasons={spelling:t('Case, accents or punctuation','Casse, accents ou ponctuation'),plural:t('Possible plural','Pluriel possible'),
           alias:t('Alias overlap','Alias commun'),variant:t('Known variant or translation','Variante ou traduction connue')};
         const list=pairs.filter(p=>!ignored.includes(p.key)&&!skipped.includes(p.key)&&(found(p.a)||found(p.b)));
-        return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+t('possible pairs','paires possibles')),
+        return panel(row(textBox(query,search,t('Search','Chercher')),h('strong',null,list.length+' '+(list.length===1?t('possible pair','paire possible'):t('possible pairs','paires possibles'))),
           btn(t('Reset ignored','Réafficher les paires ignorées'),()=>{skip([]);ignore([]);write(localStorage,'ignored',[]);})),
           h('small',null,t('Heuristic scores, not probabilities. Only merge after reviewing the pair.','Scores indicatifs. Vérifie chaque paire avant de fusionner.')),
           comparisonBox(),nothing(list),...list.slice(0,limit).map(p=>h('div',{key:p.key,className:'btm-line'},
@@ -647,7 +648,7 @@
           x&&h('p',null,[x.name,...x.aliases].join(' · ')),
           stats&&h(R.Fragment,null,h('div',{className:'btm-numbers'},
             counter(stats.count,t('Scenes','Scènes')),counter(librarySize(stats.bytes,fr)+(stats.missing?' + ?':''),t('Known size','Taille connue')),
-            counter((stats.seconds/3600).toFixed(2)+' h',t('Duration','Durée')),counter(stats.studios,'Studios'),counter(stats.people,'Performers'),
+            counter((stats.seconds/3600).toLocaleString(fr?'fr':'en',{minimumFractionDigits:2,maximumFractionDigits:2})+' h',t('Duration','Durée')),counter(stats.studios,'Studios'),counter(stats.people,'Performers'),
             counter(stats.count?Math.round(stats.played*100/stats.count)+' %':'—',t('Played','Regardées'))),
             ...[[t('Files by resolution','Fichiers par résolution'),Object.entries(stats.quality)],
               [t('Frequently paired tags','Étiquettes associées'),stats.related],

@@ -283,12 +283,15 @@
       const [done,finish]=R.useState(false),[extra,more]=R.useState([]);
       const a=useActions(t,()=>finish(true));
       const list=sorted([...selected].map(String));
-      R.useEffect(()=>{a.preview(null);},[list.join(','),mode,from,to,extra]);
+      const choice=JSON.stringify([list,mode,from,to,extra]),current=R.useRef();
+      current.current=choice;
+      R.useEffect(()=>{a.preview(null);},[choice]);
       if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await directory()))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
         if(!list.length||mode==='replace'&&from===to)throw Error('invalid');
         const rows=await sceneBatch(list);
+        if(current.current!==choice)return;
         const names=new Map(tags.map(x=>[x.id,x.name]));
         const render=values=>values.map(id=>names.get(id)||id).join(', ')||'—';
         const changes=rows.map(s=>{

@@ -97,9 +97,8 @@
 .bt-sync small:last-child { flex-basis:100% }
 .bt-sync .bt-code { max-width:100%; width:18rem }
 @media(max-width:600px) { .bt-tabs button { flex:1 1 auto; padding:.4rem } }
-.bt-mode-row { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
+.bt-mode-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.45rem; margin:.45rem 0 }
 .bt-tag-rule { min-width:0; border-top:1px solid rgba(140,155,168,.3); padding:.2rem }
-.bt-mode-row { justify-content:space-between }
 .bt-mode-row .bt-mode { max-width:80% }
 .bt-video-tags { display:flex; flex-wrap:wrap; gap:.3rem; padding:.35rem 0; position:relative; z-index:2; max-width:100% }
 .scene-player-container > .bt-video-tags { padding-inline:.9rem }

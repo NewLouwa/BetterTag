@@ -2,8 +2,9 @@
 (function(){
   'use strict';
   const unique=xs=>Array.from(new Set(xs));
-  const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
-  const plain=s=>norm(s).replace(/[^\p{L}\p{N}]+/gu,'');
+  const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC');
+  // Vowel signs and voicing marks carry meaning, emoji selectors do not.
+  const plain=s=>norm(s).replace(/[^\p{L}\p{Mn}\p{Mc}\p{N}]|[\ufe00-\ufe0f]/gu,'');
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const counts=['scene','scene_marker','image','gallery','performer','studio','group'];
   const unused=t=>counts.every(k=>t[k+'_count']===0);

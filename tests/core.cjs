@@ -326,3 +326,9 @@ test('damaged stored lists fall back to their valid entries',()=>{
  assert.deepEqual(from('seen.custom-1','[1,null,"2",3]'),[1,3]);
  assert.deepEqual(from('seen.custom-1','{}',[7]),[7]);
 });
+test('an EXCEPT tag needs no weight',()=>{
+ const spec=weights({...initialTags(),slots:[{id:'a',mode:'except',weight:''}]});
+ assert.equal(makeScorer(spec,tags)(['a']),null);
+ assert.equal(makeScorer(spec,tags)([]),100);
+ assert.throws(()=>weights({...initialTags(),slots:[{id:'a',mode:'and',weight:''}]}),/percent/);
+});

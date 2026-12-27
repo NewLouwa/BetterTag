@@ -41,7 +41,7 @@
     if(spec.slots.length>10||slots.some(s=>!Object.hasOwn(modes,s.mode??'prefer')))throw Error('mode');
     if(slots.length>10||new Set(slots.map(s=>s.id)).size!==slots.length) throw Error('duplicate');
     const integer=n=>/^\d{1,3}$/.test(String(n))&&Number(n)<=100;
-    if(!integer(spec.threshold)||slots.some(s=>!integer(s.weight))) throw Error('percent');
+    if(!integer(spec.threshold)||slots.some(s=>s.mode!=='except'&&!integer(s.weight))) throw Error('percent');
     const positive=slots.filter(positiveTag);
     const total=positive.length?positive.reduce((n,s)=>n+Number(s.weight),0):100;
     if(!total) throw Error('zero');
@@ -630,7 +630,7 @@
     },[client,retry]);
     const spec=draft.ranking;
     const edit=values=>set({...draft,ranking:{...spec,...values}});
-    const total=spec.slots.filter(positiveTag).reduce((n,s)=>s.id?n+Number(s.weight):n,0);
+    const total=spec.slots.filter(positiveTag).reduce((n,s)=>s.id?n+(Number(s.weight)||0):n,0);
     const changed=JSON.stringify(active?.draft?.ranking)!==JSON.stringify(spec);
     const selected=spec.slots.some(s=>s.id);
     const missing=tags&&spec.slots.some(s=>s.id&&!tags.some(x=>x.id===s.id));
@@ -652,7 +652,7 @@
             spec.slots.length>3&&h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove slot ','Retirer la ligne ')+(index+1),
               onClick:()=>edit({slots:spec.slots.filter((_,i)=>i!==index)})},'×')),
           h(TagSlot,{index,slot,t,tags,share:slot.id&&slot.mode!=='except'?
-            ((slot.mode==='penalty'?-1:1)*100*Number(slot.weight)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
+            ((slot.mode==='penalty'?-1:1)*100*(Number(slot.weight)||0)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
             update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})})))),
       spec.slots.length<10&&button(t('+ Add tag','+ Ajouter un tag'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),false,'bt-add-tag'),
       missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),

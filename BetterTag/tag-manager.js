@@ -103,7 +103,7 @@
   }
   if(typeof window==='undefined'){module.exports={norm,csvCell,nameIndex,tagRefs,duplicatePairs,ancestors,treeFlags,sceneTags,aggregate,bare};return;}
   window.BetterTagManager=function({R,h,read,write,request,librarySize,reset,base='',
-    french=()=>localStorage.getItem('betterTag.lang')==='fr',directory=()=>getTags(true),
+    french=()=>localStorage.getItem('betterTag.lang')==='fr',directory,
     list:stored=key=>{const v=read(localStorage,key,[]);return Array.isArray(v)?v.filter(x=>x!=null):[];}}){
     const basic='id name aliases parents{id} children{id} favorite description updated_at created_at image_path';
     const fields=basic+' '+counts.map(k=>k+'_count(depth:0)').join(' ');
@@ -287,7 +287,7 @@
       const choice=JSON.stringify([list,mode,from,to,extra]),current=R.useRef();
       current.current=choice;
       R.useEffect(()=>{a.preview(null);},[choice]);
-      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await directory()))),'btm-scenes'),a.report);
+      if(!tags&&!a.working)return row(btn(t('Edit tags','Modifier les étiquettes')+' ('+list.length+')',()=>a.run(async()=>load(byName(await (directory?directory():getTags(true))))),'btm-scenes'),a.report);
       function prepare(){a.run(async()=>{
         if(mode!=='add'&&!from||mode!=='remove'&&!to)throw Error('missing');
         if(!list.length||mode==='replace'&&from===to)throw Error('invalid');

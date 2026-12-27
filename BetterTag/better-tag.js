@@ -983,9 +983,8 @@
       h('button',{key:item.id,type:'button','aria-pressed':on,className:'btn btn-sm '+(on?'btn-primary':'btn-secondary'),
         onClick:()=>onPick(next.changePage(1))},item.name)));
   }
-  function Panel({toolbar,savedFilters,active,status,apply,tracks}) {
+  function Panel({toolbar,savedFilters,active,status,apply,tracks,fr,language}) {
     const [draft,set]=R.useState(active?.draft||empty);
-    const [fr,language]=R.useState(()=>localStorage.getItem('betterTag.lang')==='fr');
     const [error,warn]=R.useState('');
     const t=(en,frText)=>fr?frText:en;
     const {filter,setFilter,listSelect}=toolbar;
@@ -1372,7 +1371,11 @@
         h('button',{type:'button',key:i,onClick:remove,className:'btn btn-sm btn-outline-info'},label+' ×'))),
       h('div',{className:'bt-head-end'},
         chips.length>0&&button(t('Reset','Réinitialiser'),reset,false,'bt-reset'),
-        button(fr?'EN':'FR',()=>{localStorage.setItem('betterTag.lang',fr?'en':'fr');language(!fr);},false,'bt-lang')),
+        button(fr?'EN':'FR',()=>{
+          // Stored as plain text, not JSON: older versions read it that way.
+          try {localStorage.setItem('betterTag.lang',fr?'en':'fr');} catch {return warn('storage');}
+          language(!fr);
+        },false,'bt-lang')),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),
@@ -1434,13 +1437,15 @@
   function Scope({original,params}) {
     const parent=A.useApolloClient();
     const [active,setActive]=R.useState(restoredSize), [status,report]=R.useState({});
+    const [fr,language]=R.useState(french);
     const cache=R.useRef({});
     const tracks=params[0].bp?.data;
     const index=active?.range.smart?.multi||active?.range.smart?.french?tracks:null;
     const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report,index):parent,
       [parent,active,index?.items,index?.pending,index?.cursor,index?.unavailable]);
     const apply=(value,refresh)=>{if(refresh){cache.current.key=null;directory=null;}write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
-    return h(A.ApolloProvider,{client},h(Metrics.Provider,{value:status.cards},h(Inner,{original,params,active,status,apply,tracks})));
+    return h(A.ApolloProvider,{client},h(Lang.Provider,{value:fr},h(Metrics.Provider,{value:status.cards},
+      h(Inner,{original,params,active,status,apply,tracks,fr,language}))));
   }
   function Inner({original,params,...props}) {
     return decorate(original(...params),props);
@@ -1448,28 +1453,32 @@
   // SlimSceneData omits created_at. Fetch only the visible page in one batch.
   const Dates=R.createContext({});
   const Metrics=R.createContext(null);
+  // Cards follow the language button at once. The scene page has no panel and reads the stored choice.
+  const Lang=R.createContext(null);
+  const useFrench=()=>R.useContext(Lang)??french();
   function CardMetrics({id}) {
+    const fr=useFrench();
     const item=R.useContext(Metrics)?.[id];
     if(item?.saving==null) return null;
-    const fr=localStorage.getItem('betterTag.lang')==='fr';
     const fmt=n=>n==null?'—':n.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2});
     const saving=item.saving>=1e9?fmt(item.saving/1e9)+(fr?' Go':' GB'):fmt(item.saving/1e6)+(fr?' Mo':' MB');
     return h('span',{className:'bt-card-metrics'},fmt(item.minute)+(fr?' Mo/min':' MB/min')+
       ' · '+fmt(item.rate)+' Mb/s'+(item.saving>0?' · '+(fr?'Gain ≈ ':'Save ≈ ')+saving:''));
   }
   function VideoTags({scene}){
+    const fr=useFrench();
     const [all,expand]=R.useState(false);
     const tags=scene.tags||[];
     if(!tags.length)return null;
     return h('div',{className:'bt-video-tags',onClick:e=>e.stopPropagation()},
       ...(all?tags:tags.slice(0,5)).map(tag=>h('a',{key:tag.id,href:base+api.utils.NavUtils.makeTagScenesUrl(tag),
-        title:(french()?'Voir les scènes · ':'View scenes · ')+tag.name,
+        title:(fr?'Voir les scènes · ':'View scenes · ')+tag.name,
         onClick:e=>{
           if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){
             write(sessionStorage,'size',null);write(sessionStorage,'period',null);
           }
         }},tag.name||'#'+tag.id)),
-      tags.length>5&&h('button',{type:'button',onClick:()=>expand(!all)},all?(french()?'Moins':'Less'):'+'+(tags.length-5)));
+      tags.length>5&&h('button',{type:'button',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
   }
   api.patch.after('ScenePlayer',(...args)=>{
     const result=args.pop(),scene=args[0]?.scene;
@@ -1500,17 +1509,25 @@
     return h(Dates.Provider,{value:dates},children);
   }
   function MatchBadge({id}) {
+    const fr=useFrench();
     const score=R.useContext(Metrics)?.[id]?.score;
     if(score==null) return null;
-    const fr=localStorage.getItem('betterTag.lang')==='fr';
     return h('span',{className:'bt-score'},score.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' %');
   }
   function AddedBadge({id}) {
+    const fr=useFrench();
     const stamp=R.useContext(Dates)[id];
     if(!stamp) return null;
-    const fr=localStorage.getItem('betterTag.lang')==='fr';
     const [year,month,day]=stamp.slice(0,10).split('-');
     return h('span',{className:'bt-added'},fr?'Ajout · '+day+'/'+month+'/'+year:'Added · '+stamp.slice(0,10));
+  }
+  function SizeBadge({files}) {
+    const fr=useFrench();
+    const bytes=size(files);
+    if(bytes==null) return null;
+    const gb=bytes>=1000000000n;
+    const label=(Number(bytes)/(gb?1e9:1e6)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:3});
+    return h('span',{className:'bt-file'},label+' '+(gb?'G':'M')+(fr?'o':'B'));
   }
   api.patch.after('SceneList',(...args)=>{
     const result=args.pop(),scenes=args[0].scenes;
@@ -1519,12 +1536,8 @@
   api.patch.after('SceneCard.Overlays',(...args)=>{
     const result=args.pop();
     if (!onScenes()) return result;
-    const bytes=size(args[0].scene.files);
-    const badge=h(R.Fragment,null,h(AddedBadge,{id:args[0].scene.id}),h(MatchBadge,{id:args[0].scene.id}));
-    if (bytes==null) return h(R.Fragment,null,result,badge);
-    const fr=localStorage.getItem('betterTag.lang')==='fr',gb=bytes>=1000000000n;
-    const label=(Number(bytes)/(gb?1e9:1e6)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:3});
-    return h(R.Fragment,null,result,badge,h('span',{className:'bt-file'},label+' '+(gb?'G':'M')+(fr?'o':'B')));
+    const {id,files}=args[0].scene;
+    return h(R.Fragment,null,result,h(AddedBadge,{id}),h(MatchBadge,{id}),h(SizeBadge,{files}));
   });
   api.patch.instead('FilteredSceneList',(...args)=>{
     const original=args.pop();

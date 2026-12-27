@@ -89,7 +89,7 @@
 .bt-grid label { width:100% }
 .bt-grid form .btn + .btn { margin-left:.45rem }
 .bt-grid-body > .bt-row:first-child { flex-wrap:nowrap }
-.bt-grid-body > .bt-row:first-child strong { min-width:0 }
+.bt-grid-body > .bt-row:first-child h3 { min-width:0 }
 :is(.bt-tags,.bt-collections,.bt-grid-body) > .bt-row:first-child { border-top:0; padding-top:0 }
 .bt-grid small { opacity:.8 }
 .bt-chips { max-width:100%; font-size:.85rem }

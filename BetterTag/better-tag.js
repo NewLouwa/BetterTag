@@ -804,7 +804,8 @@
       const record={iv:to64(iv),data,rev:to64(crypto.getRandomValues(new Uint8Array(16)))};
       const latest=await vault();
       if(!unchanged())return 'changed';
-      if(latest[slot]?.rev!==remote?.rev)return 'conflict';
+      // Often another tab of this browser just sent the same change. The next run tells that apart from a real conflict.
+      if(latest[slot]?.rev!==remote?.rev)return 'changed';
       await configure({...latest,[slot]:record});
       // Store the new state at once: leaving the page during the check would lose the code, or look like a conflict later.
       const saved={code:token,rev:record.rev,hash};

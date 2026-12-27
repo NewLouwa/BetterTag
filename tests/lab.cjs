@@ -56,10 +56,36 @@ let browser,page;
  for(let i=0;;i++){if(broken)throw broken;if(server.exitCode!==null)throw Error('exit '+server.exitCode);if(i===80)throw Error('Stash did not start');try{await fetch(url);break}catch{await wait(200)}}
  const {configuration:{general:g},plugins,version}=await gql('{configuration{general{stashes{path}}}plugins{id enabled version} version{version}}');
  console.log(g,plugins,version);assert.deepEqual(g.stashes.map(s=>s.path),[dir('media')]);
+ const errors=[];
+ const watch=target=>{
+ target.on('pageerror',e=>{
+   // Reproduced on the same 0.32.1 lab with Better Tag entirely absent.
+   // Keep the diagnostic visible and fail on any other exception.
+   if(e.message==="Cannot read properties of null (reading 'querySelector')" &&
+      /\/assets\/ScenePlayer-[\w-]+\.js/.test(e.stack)){
+     console.warn('Native ScenePlayer navigation warning',e.message);
+     return;
+   }
+   errors.push(e.message);console.log('JS',e.stack.slice(0,700));
+ });
+ target.on('response',async r=>{
+   const path=new URL(r.url()).pathname;
+   if(r.status()>=400){
+     console.log('HTTP',r.status(),path);
+     // Stash asks for previews and thumbnails that were never generated. Plugins from BT_TEST_UI may lack their backend.
+     if(!coexist&&!(r.status()===404&&path.startsWith('/scene/')))errors.push('HTTP '+r.status()+' '+path);
+   }else if(!coexist&&path==='/graphql'){
+     const found=(await r.json().catch(()=>null))?.errors?.filter(e=>e.message!=='simulated');
+     if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
+   }
+ });
+ };
  if(managerOnly){
    browser=await chromium.launch(launch);
    page=await browser.newPage({viewport:{width:1450,height:900}});
-   return await require('./manage.cjs')({page,gql,url,wait});
+   watch(page);
+   await require('./manage.cjs')({page,gql,url,wait});
+   return assert.deepEqual(errors,[]);
  }
  const job=(await gql('mutation($i:ScanMetadataInput!){metadataScan(input:$i)}',{i:{paths:[dir('media')],scanGenerateCovers:false,scanGeneratePreviews:false,scanGeneratePhashes:false,scanGenerateSprites:false}})).metadataScan;
  for(let i=0;;i++){if(i===600)throw Error('Scan timed out');await wait(200);const j=(await gql('{findJob(input:{id:"'+job+'"}){status}}')).findJob;if(!j||j.status==='FINISHED')break;}
@@ -105,30 +131,6 @@ let browser,page;
    await route.fulfill({json:{data:{runPluginOperation:data[op]}}});
  });
  page.setDefaultTimeout(4500);
- const errors=[];
- const watch=target=>{
- target.on('pageerror',e=>{
-   // Reproduced on the same 0.32.1 lab with Better Tag entirely absent.
-   // Keep the diagnostic visible and fail on any other exception.
-   if(e.message==="Cannot read properties of null (reading 'querySelector')" &&
-      /\/assets\/ScenePlayer-[\w-]+\.js/.test(e.stack)){
-     console.warn('Native ScenePlayer navigation warning',e.message);
-     return;
-   }
-   errors.push(e.message);console.log('JS',e.stack.slice(0,700));
- });
- target.on('response',async r=>{
-   const path=new URL(r.url()).pathname;
-   if(r.status()>=400){
-     console.log('HTTP',r.status(),path);
-     // Stash asks for previews and thumbnails that were never generated. Plugins from BT_TEST_UI may lack their backend.
-     if(!coexist&&!(r.status()===404&&path.startsWith('/scene/')))errors.push('HTTP '+r.status()+' '+path);
-   }else if(!coexist&&path==='/graphql'){
-     const found=(await r.json().catch(()=>null))?.errors?.filter(e=>e.message!=='simulated');
-     if(found?.length){errors.push('GraphQL '+JSON.stringify(found).slice(0,350));console.log(errors.at(-1));}
-   }
- });
- };
  watch(page);
  page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,160))});
  page.on('request',r=>{const b=r.postDataJSON?.bind(r);if(r.url().endsWith('graphql')&&r.method()==='POST'&&/FindScenes|BetterTagSizes/.test(r.postData()))console.log(b().operationName,JSON.stringify(b().variables).slice(0,150))});

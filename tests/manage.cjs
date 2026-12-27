@@ -287,6 +287,11 @@ module.exports=async function testManager({page,gql,url,wait,errors,expected}){
  await page.getByText('Files by resolution').waitFor();
  assert(await focused('.btm-subject'));assert.equal(await page.locator('.btm-subject').evaluate(el=>el.selectedIndex),3);
  await page.locator('p').getByText(await page.locator('.btm-subject option:checked').innerText()).waitFor();
+ // A tag created in Stash since the last opening is offered at once.
+ await open();await card(second).check({force:true});await click('.btm-scenes');await page.locator('.btm-target').waitFor();
+ await page.locator('.btm-scenes-editor').getByText('Close',{exact:true}).click();
+ const recent=await tag('Created meanwhile');
+ await click('.btm-scenes');await page.locator('.btm-target').selectOption(recent);
  await open();await card(second).check({force:true});await click('.btm-scenes');await page.locator('.btm-target').selectOption(c);
  await page.locator('.btm-extra').focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');
  assert.equal(await page.locator('.btm-scenes-editor button').filter({hasText:'×'}).count(),0);

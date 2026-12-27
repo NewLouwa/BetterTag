@@ -832,10 +832,19 @@
     const [status,show]=R.useState('');
     const [entry,type]=R.useState('');
     const [visible,reveal]=R.useState(false);
+    // The button in use may be gone after a sync step. Focus then goes to the first button.
+    const box=R.useRef(null),used=R.useRef(null);
+    R.useEffect(()=>{
+      const last=used.current;
+      if(!last||status==='busy') return;
+      used.current=null;
+      if(document.activeElement===document.body) (last.isConnected&&last!==document.body?last:box.current.querySelector('button'))?.focus({preventScroll:true});
+    });
     const paired=read(localStorage,'pair',null);
     const available=!!window.crypto?.subtle;
-    const run=async(mode='auto',code)=>{
+    const run=async(mode='auto',code,byHand=false)=>{
       if(!available||busy)return;
+      if(byHand)used.current=document.activeElement;
       show('busy');
       try{
         let state=await exchange(mode,code);
@@ -868,34 +877,35 @@
     }[status];
     const join=()=>{
       if(!entry) show('code');
-      else if(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?')))run('join',entry);
+      else if(!items.length||confirm(t('Replace local collections with the paired library?','Remplacer les collections locales par la bibliothèque associée ?')))run('join',entry,true);
     };
-    const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls,disabled:status==='busy',onClick:action},label);
+    const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls+(status==='busy'?' disabled':''),'aria-disabled':status==='busy',onClick:()=>{if(status!=='busy')action();}},label);
     if(compact)return paired?h('small',{className:'bt-sync-note'},t('Sync · ','Synchro · '),!available?'HTTPS':
       status==='conflict'?h('a',{href:base+route+'?view=collections'},msg):msg):null;
-    return h('section',{className:'bt-sync'},
+    return h('section',{className:'bt-sync',ref:box},
       h('strong',null,t('Device sync','Synchro entre appareils')),
       h('small',{'aria-live':'polite'},msg),
       !available?h('small',null,t('Use HTTPS or localhost to pair.','Utilise HTTPS ou localhost pour associer un appareil.')):
       paired?h(R.Fragment,null,
-        button(t('Sync now','Synchroniser'),()=>run(),'now'),
+        button(t('Sync now','Synchroniser'),()=>run('auto',undefined,true),'now'),
         button(visible?t('Hide code','Masquer le code'):t('Show code','Afficher le code'),()=>reveal(!visible),'reveal'),
         visible&&h('input',{readOnly:true,className:'text-input form-control bt-code',value:paired.code,onClick:e=>e.target.select(),'aria-label':t('Private pairing code','Code privé')}),
         status==='conflict'&&['pull','push'].map(mode=>h('span',{key:mode},button(mode==='pull'?t('Use server version','Garder le serveur'):t('Use this device','Garder cet appareil'),()=>{
           if(confirm(mode==='pull'?t('Replace the collections on this device with the server version?','Remplacer les collections de cet appareil par la version du serveur ?'):
-            t('Replace the server version with the collections on this device?','Remplacer la version du serveur par les collections de cet appareil ?')))run(mode);
+            t('Replace the server version with the collections on this device?','Remplacer la version du serveur par les collections de cet appareil ?')))run(mode,undefined,true);
         },mode))),
         button(t('Disconnect','Déconnecter'),async()=>{
           if(!confirm(t('Keep a local copy and disconnect? Save the code first.','Garder une copie locale et déconnecter ? Conserve le code avant de continuer.')))return;
           if(confirm(t('Also delete the encrypted server copy? Other paired devices will stop syncing. Cancel keeps it.',
             'Supprimer aussi la copie chiffrée du serveur ? Les autres appareils associés ne seront plus synchronisés. Annuler la conserve.'))){
-            show('busy');
+            used.current=document.activeElement;show('busy');
             try {await forget(paired.code);} catch {return show('failed');}
           }
+          used.current??=document.activeElement;
           localStorage.removeItem('betterTag.pair');reveal(false);show('off');
         },'disconnect')):
       h(R.Fragment,null,
-        button(t('Enable sync','Activer la synchro'),()=>run('create',hex(crypto.getRandomValues(new Uint8Array(32)))),'enable'),
+        button(t('Enable sync','Activer la synchro'),()=>run('create',hex(crypto.getRandomValues(new Uint8Array(32))),true),'enable'),
         h('input',{className:'text-input form-control bt-code',type:'password',autoComplete:'off',placeholder:t('Pairing code','Code d’association'),'aria-label':t('Pairing code','Code d’association'),value:entry,onChange:e=>type(e.target.value.trim()),onKeyDown:e=>{if(e.key==='Enter')join();}}),
         button(t('Pair','Associer'),join,'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));

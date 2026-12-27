@@ -372,7 +372,9 @@
         pickView('stats');focus(x.id);measure(null);
         run(async()=>measure(aggregate(await scenesFor(x.id,true),x.id)));
       }
-      const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',href:window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
+      const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',
+        onClick:e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){write(sessionStorage,'size',null);write(sessionStorage,'period',null);}},
+        href:window.PluginApi.utils.NavUtils.makeTagScenesUrl(x)},x.scene_count+' '+(x.scene_count===1?t('scene','scène'):t('scenes','scènes')));
       function tagRow(x,checkbox=false){
         return h('div',{className:'btm-line',key:x.id},
           checkbox&&h('input',{type:'checkbox','aria-label':x.name,checked:selection.includes(x.id),onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),

@@ -205,15 +205,15 @@
         running.current=true;stop.current=false;lock(true);say('');
         try{await fn();}catch(e){say(message(e));}finally{running.current=false;lock(false);}
       }
-      function propose(kind,changes,total=changes.length,detail=''){
+      function propose(kind,changes,total=changes.length,detail='',of){
         const edits=changes.filter(c=>kind==='merge'||kind==='delete'||!same(c.before,c.after));
         if(!edits.length){say(t('No changes needed','Aucune modification nécessaire'));preview(null);return;}
-        preview({kind,changes:edits,total,detail});
+        preview({kind,changes:edits,total,detail,of});
       }
       function restore(op){
         const changes=op.changes.filter(x=>x.done).map(c=>({...c,before:c.after,after:c.before,from:c.to,to:c.from,
           summary:null,stamp:c.done,done:null,applied:false}));
-        propose(op.kind,changes,changes.length,t('Restore previous values','Restaurer les valeurs précédentes'));
+        propose(op.kind,changes,changes.length,t('Restore previous values','Restaurer les valeurs précédentes'),op.key);
       }
       const irreversible=['delete','merge'].includes(plan?.kind);
       function commit(){
@@ -517,12 +517,12 @@
                   h('span',null,key),h('progress',{value:n,max:Math.max(1,...rows.map(r=>r[1]))}),n))))));
       }
       function history(){
-        const list=readHistory();
+        const list=readHistory(),restored=new Set(list.filter(x=>x.of&&x.changes.every(c=>c.applied)).map(x=>x.of));
         return panel(row(h('strong',null,t('Last 20 operations on this browser','20 dernières opérations sur ce navigateur')),btn('JSON',()=>download('history',list))),
           ...list.map(op=>h('div',{className:'btm-line',key:op.key},new Date(op.at).toLocaleString(),op.kind,
             op.changes.filter(x=>x.applied).length+' / '+op.changes.length,
             btn('JSON',()=>download('backup-'+op.at,op)),
-            op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
+            restored.has(op.key)?h('small',null,t('Restored','Restaurée')):op.changes.some(c=>c.done)?btn(t('Review restore','Préparer la restauration'),()=>actions.restore(op),'btm-restore',working):
             h('small',null,t('No automatic restore','Sans restauration automatique')))));
       }
       function dashboard(){

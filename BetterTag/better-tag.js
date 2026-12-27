@@ -456,6 +456,14 @@
     const kind=key==='operations'?'object':key==='ignored'?'string':'number';
     return value.filter(x=>x!=null&&typeof x===kind);
   }
+  // Next step of a sync. Both sides changed means a choice by the user, never a silent overwrite.
+  function syncStep(mode,{paired,remote,dirty,newer}) {
+    if(!remote&&mode!=='create') return paired?'gone':'code';
+    if(mode==='join'||mode==='pull') return 'receive';
+    if(mode!=='auto') return 'send';
+    if(newer) return dirty?'conflict':'receive';
+    return dirty?'send':'ok';
+  }
   function restoredSize() {
     const draft=read(sessionStorage,'size',null);
     try {const range=draft&&storageOptions(draft);return range?{draft,range}:null;} catch {return null;}
@@ -468,7 +476,7 @@
     return value.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={list,validCollection,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={list,validCollection,syncStep,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -716,6 +724,12 @@
     return configuration.plugins.BetterTag||configuration.plugins.bettertag||{};
   }
   const signatureOf=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  async function secret(code) {
+    if(!/^[a-f0-9]{64}$/.test(code)) throw Error('code');
+    const raw=Uint8Array.from(code.match(/../g),x=>parseInt(x,16));
+    return {raw,slot:'v1'+await signatureOf(raw)};
+  }
+  const configure=input=>syncRequest('mutation BetterTagSync($input:Map!){configurePlugin(plugin_id:"BetterTag",input:$input)}',{input});
   let busy=false;
   async function exchange(mode,code) {
     if(busy)return 'busy';
@@ -724,10 +738,8 @@
       const initial=read(localStorage,'pair',null);
       const token=code||initial?.code;
       if(!token)return 'off';
-      if(!/^[a-f0-9]{64}$/.test(token))throw Error('code');
-      const raw=Uint8Array.from(token.match(/../g),x=>parseInt(x,16));
+      const {raw,slot}=await secret(token);
       const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
-      const slot='v1'+await signatureOf(raw);
       const items=list('collections');
       const local=JSON.stringify(items);
       const bytes=new TextEncoder().encode(local);
@@ -736,11 +748,18 @@
       const unchanged=()=>JSON.stringify(list('collections'))===local&&
         JSON.stringify(read(localStorage,'pair',null))===JSON.stringify(initial);
       if(!unchanged())return 'changed';
-      if(!remote&&mode!=='create')throw Error('code');
-      const dirty=initial?.hash!==hash, newer=initial?.rev!==remote?.rev;
-      if(mode==='auto'&&dirty&&newer)return 'conflict';
-      if(mode==='join'||mode==='pull'||(mode==='auto'&&newer)){
-        const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(remote.iv)},key,from64(remote.data));
+      const step=syncStep(mode,{paired:initial?.code===token,remote:!!remote,dirty:initial?.hash!==hash,newer:initial?.rev!==remote?.rev});
+      if(step==='code'||step==='gone')throw Error(step);
+      const open=()=>crypto.subtle.decrypt({name:'AES-GCM',iv:from64(remote.iv)},key,from64(remote.data));
+      if(step==='conflict'){
+        // The same content on both sides is no conflict: this page was closed, or another tab wrote, before the check below ended.
+        if(await open().then(signatureOf,()=>'')!==hash)return 'conflict';
+        if(!unchanged())return 'changed';
+        if(!write(localStorage,'pair',{code:token,rev:remote.rev,hash}))throw Error();
+        return 'ok';
+      }
+      if(step==='receive'){
+        const decoded=await open();
         const library=JSON.parse(new TextDecoder().decode(decoded));
         if(!Array.isArray(library)||!library.every(usable))throw Error();
         const digest=await signatureOf(decoded);
@@ -749,7 +768,7 @@
         if(!write(localStorage,'pair',{code:token,rev:remote.rev,hash:digest}))throw Error();
         return 'received';
       }
-      if(mode==='auto'&&!dirty)return 'ok';
+      if(step==='ok')return 'ok';
       if(bytes.length>512000)throw Error('large');
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const data=to64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes));
@@ -757,11 +776,19 @@
       const latest=await vault();
       if(!unchanged())return 'changed';
       if(latest[slot]?.rev!==remote?.rev)return 'conflict';
-      await syncRequest('mutation BetterTagSync($input:Map!){configurePlugin(plugin_id:"BetterTag",input:$input)}',{input:{...latest,[slot]:record}});
-      if((await vault())[slot]?.rev!==record.rev)return 'conflict';
-      if(JSON.stringify(read(localStorage,'pair',null))!==JSON.stringify(initial))return 'changed';
+      await configure({...latest,[slot]:record});
+      // Keep a new code at once: leaving the page during the check would lose it.
+      const saved=mode==='create'?{code:token,rev:record.rev,hash}:initial;
+      if(saved!==initial&&!write(localStorage,'pair',saved))throw Error();
+      // Stash stores all plugin settings as one block, so a write from another device in the same instant can undo this one.
+      await new Promise(done=>setTimeout(done,1500));
+      if((await vault())[slot]?.rev!==record.rev){
+        if(mode==='create')throw Error('gone');
+        return 'conflict';
+      }
+      if(JSON.stringify(read(localStorage,'pair',null))!==JSON.stringify(saved))return 'changed';
       if(!write(localStorage,'pair',{code:token,rev:record.rev,hash}))throw Error();
-      return 'ok';
+      return JSON.stringify(list('collections'))===local?'ok':'again';
     }finally{busy=false;}
   }
   function Sync({t,items,onReceive,compact=false}) {
@@ -774,10 +801,11 @@
       if(!available||busy)return;
       show('busy');
       try{
-        const state=await exchange(mode,code);
+        let state=await exchange(mode,code);
+        while(state==='again')state=await exchange('auto');
         if(state==='received'||state==='changed')onReceive(list('collections'));
         show(state);type('');
-      }catch(e){show(['large','code'].includes(e.message)?e.message:'failed');}
+      }catch(e){show(['large','code','gone'].includes(e.message)?e.message:'failed');}
     };
     R.useEffect(()=>{
       if(!paired||!available)return;
@@ -796,7 +824,8 @@
     const msg={
       busy:t('Syncing…','Synchronisation…'),ok:t('Up to date','À jour'),received:t('Received','Reçu'),
       changed:t('Local changes pending','Modifications en attente'),conflict:t('Conflict. Choose a version in Collections.','Conflit. Choisis une version dans Collections.'),
-      code:t('Unknown pairing code','Code inconnu'),large:t('Library exceeds 512 KB','Bibliothèque supérieure à 512 ko'),
+      code:t('Unknown pairing code','Code inconnu'),
+      gone:t('Server copy missing. Disconnect, then enable sync again.','Copie du serveur absente. Déconnecte, puis réactive la synchro.'),large:t('Library exceeds 512 KB','Bibliothèque supérieure à 512 ko'),
       failed:t('Sync failed. Local data retained.','Échec de la synchro. Données locales conservées.')
     }[status];
     const button=(label,action,cls)=>h('button',{type:'button',className:'btn btn-sm btn-secondary bt-sync-'+cls,disabled:status==='busy',onClick:action},label);

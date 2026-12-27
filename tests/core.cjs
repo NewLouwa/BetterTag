@@ -347,3 +347,21 @@ test('collection import accepts real exports and rejects malformed items',()=>{
    {date:{from:'2024-01-01'}},{date:{from:'2024-13-01',to:'2024-13-02'}},{native:{tags:{value:{items:[{id:'1',label:{a:1}}]}}}},ranked('X')])
    assert.equal(validCollection({...good,...patch}),false,JSON.stringify(patch));
 });
+test('sync never overwrites when both sides changed',()=>{
+ const {syncStep}=require('../BetterTag/better-tag.js');
+ const step=(mode,dirty,newer,remote=true,paired=true)=>syncStep(mode,{paired,remote,dirty,newer});
+ assert.equal(step('auto',false,false),'ok');
+ assert.equal(step('auto',true,false),'send');
+ assert.equal(step('auto',false,true),'receive');
+ assert.equal(step('auto',true,true),'conflict');
+ for(const dirty of [true,false])for(const newer of [true,false]){
+   assert.equal(step('pull',dirty,newer),'receive');
+   assert.equal(step('join',dirty,newer,true,false),'receive');
+   assert.equal(step('push',dirty,newer),'send');
+   assert.equal(step('create',dirty,newer,false,false),'send');
+   for(const mode of ['auto','pull','push','join']){
+     assert.equal(step(mode,dirty,newer,false,true),'gone');
+     assert.equal(step(mode,dirty,newer,false,false),'code');
+   }
+ }
+});

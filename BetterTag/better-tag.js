@@ -663,6 +663,8 @@
     const total=spec.slots.filter(positiveTag).reduce((n,s)=>s.id?n+(Number(s.weight)||0):n,0);
     const changed=JSON.stringify(active?.draft?.ranking)!==JSON.stringify(spec);
     const selected=spec.slots.some(s=>s.id);
+    // Without any tag left, applying removes the active ranking.
+    const usable=selected||active?.range.tags;
     const missing=tags&&spec.slots.some(s=>s.id&&!tags.some(x=>x.id===s.id));
     const option=(field,label)=>h('label',null,h('input',{type:'checkbox',checked:spec[field],
       onChange:()=>edit({[field]:!spec[field]})}),label);
@@ -697,10 +699,9 @@
           h('option',{value:'DESC'},t('Relevance → size ↓','Pertinence → taille ↓')),
           h('option',{value:'ASC'},t('Relevance → size ↑','Pertinence → taille ↑')),
           h('option',{value:'native'},t('Keep Stash sort','Garder le tri Stash'))),
-        h('button',{type:'button',disabled:!!missing||!selected||!tags,className:'btn btn-sm btn-primary bt-rank',
-          onClick:()=>submit(draft)},t('Apply ranking','Appliquer le classement')),
+        h('button',{type:'submit',disabled:!!missing||!usable||!tags,className:'btn btn-sm btn-primary bt-rank'},t('Apply ranking','Appliquer le classement')),
         button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
-        selected&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
+        usable&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
   }
   // Stash can be served under a path prefix. It is empty at the root.
   const base=document.querySelector('base')?new URL(document.baseURI).pathname.replace(/\/+$/,''):'';
@@ -1424,7 +1425,8 @@
           calendar&&h('div',{className:'bt-row bt-calendar'},
             ...[[t('From','Du'),from,start],[t('Through','Au inclus'),to,end]].map(([label,val,change])=>
               h('label',{key:label},label,h('input',{type:'date',className:'text-input form-control form-control-sm',value:val,
-                min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value)}))),
+                min:'0001-01-01',max:'9999-12-30',onChange:e=>change(e.target.value),
+                onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();calendarApply();}}}))),
             button(t('Apply dates','Valider les dates'),calendarApply,true,'',plain),
             button(t('Cancel','Annuler'),()=>{open(false);warn('');}))),
         row(t('Performer age','Âge du performer'),ageUI()),

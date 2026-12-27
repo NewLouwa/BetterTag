@@ -509,10 +509,12 @@
         if(!comparison)return null;
         const {left,right,union,common,refs:links}=comparison;
         const blocked=left.parents.length||left.children.length||links.length;
+        const labels={scene:t('Scenes','Scènes'),scene_marker:t('Markers','Marqueurs'),image:'Images',gallery:t('Galleries','Galeries'),performer:'Performers',studio:'Studios',group:t('Groups','Groupes')};
+        const related=list=>ids(list).map(tagName).join(', ')||'—';
         return h('div',{className:'btm-box',ref:compared,tabIndex:-1,role:'group','aria-label':t('Compare','Comparer')},h('h5',null,left.name+' → '+right.name),
-          ...[left,right].map(x=>h('p',{key:x.id},x.name+' · '+x.scene_count+' '+t('scenes','scènes')+' · '+x.aliases.join(', '),
-            h('br'),counts.map(k=>k+' '+x[k+'_count']).join(' · '),h('br'),
-            t('Parents','Parents')+' '+ids(x.parents).map(tagName).join(', ')+' · '+t('Children','Enfants')+' '+ids(x.children).map(tagName).join(', '))),
+          ...[left,right].map(x=>h('p',{key:x.id},[x.name,...x.aliases].join(' · '),
+            h('br'),counts.map(k=>labels[k]+' '+x[k+'_count']).join(' · '),h('br'),
+            t('Parents: ','Parents : ')+related(x.parents)+' · '+t('Children: ','Enfants : ')+related(x.children))),
           h('p',null,common+t(' shared scenes · ',' scènes communes · ')+union+t(' after merge',' après fusion')),
           !!blocked&&h('p',{className:'text-warning'},t('Detach source hierarchy or update local rules first. ','Détache la hiérarchie source ou corrige les règles locales. ')+links.join(', ')),
           row(btn(t('Reverse','Inverser'),()=>inspect(right,left),'',working),
@@ -578,7 +580,7 @@
             onDragEnd:()=>dragging(''),onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();if(drag)prepare([drag],'parent',x.id);dragging('');}},
             h('input',{type:'checkbox',checked:selection.includes(x.id),'aria-label':x.name,onChange:e=>mark(e.target.checked?[...selection,x.id]:selection.filter(id=>id!==x.id))}),
             x.children.length?btn(collapsed.includes(x.id)?'▸':'▾',()=>fold(collapsed.includes(x.id)?collapsed.filter(id=>id!==x.id):[...collapsed,x.id])):'·',
-            h('strong',null,x.name),h('small',null,ids(x.parents).map(tagName).join(', ')),
+            h('strong',{className:'btm-name'},x.name),x.parents.length>0&&h('small',null,ids(x.parents).map(tagName).join(', ')),
             (graph.cycle(x)||graph.redundant(x))&&h('span',{className:'text-warning'},graph.cycle(x)?issues.cycle[0]:issues.redundant[0]),
             scenesLink(x),btn('Σ '+(countMap[x.id]??'…'),()=>run(async()=>branch({...countMap,[x.id]:await branchCount(x.id)})),'',working))),loadMore(visible));
       }
@@ -586,7 +588,7 @@
         const x=map.get(subject);
         return panel(row(select(subject,v=>v&&showStats(map.get(v)),options(tags,t('Choose a tag','Choisir une étiquette')),t('Statistics','Statistiques'),'btm-subject'),
           x&&scenesLink(x),x&&btn(t('Refresh','Actualiser'),()=>showStats(x),'',working)),
-          x&&h('p',null,x.name+' · '+x.aliases.join(', ')),
+          x&&h('p',null,[x.name,...x.aliases].join(' · ')),
           stats&&h(R.Fragment,null,h('div',{className:'btm-numbers'},
             counter(stats.count,t('Scenes','Scènes')),counter(librarySize(stats.bytes,fr)+(stats.missing?' + ?':''),t('Known size','Taille connue')),
             counter((stats.seconds/3600).toFixed(2)+' h',t('Duration','Durée')),counter(stats.studios,'Studios'),counter(stats.people,t('Performers','Interprètes')),

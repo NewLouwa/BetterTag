@@ -1127,7 +1127,10 @@
     // Change only these values of the active filter. Fields typed elsewhere stay pending.
     const part=values=>submit({...(active?.draft||empty),...values},false,false,{...draft,...values});
     // A tag ranking is applied from its own tab only.
-    const submitFields=()=>submit({...draft,ranking:active?.draft.ranking},false,false,draft);
+    const applied={...draft,ranking:active?.draft.ranking};
+    const submitFields=()=>submit(applied,false,false,draft);
+    const unranked=(draft.ranking?.slots.some(s=>s.id)||active?.range.tags)&&JSON.stringify(draft.ranking)!==JSON.stringify(applied.ranking)&&
+      h('small',null,t('The tag ranking is not applied yet, so it is not saved.','Le classement par tags n’est pas encore appliqué, il n’est donc pas enregistré.'));
     function sort(direction,field='filesize') {
       const next=filter.setSortBy(field);
       next.sortDirection=direction;
@@ -1286,9 +1289,9 @@
       if(!label||(!(replace&&label===collectionName)&&nameTaken(label,library,t,replace?smart.id:null)))
         return warn('collectionName');
       try {
-        storageOptions(draft);
+        storageOptions(applied);
         const id=replace?smart.id:'custom-'+Date.now();
-        const item={...(replace?currentItem:{}),...snapshot(draft),id,name:label,flags:{
+        const item={...(replace?currentItem:{}),...snapshot(applied),id,name:label,flags:{
           multi:!!flags.multi,french:!!flags.french,uhd:!!flags.uhd,untagged:!!flags.untagged
         }};
         if(!persist(replace?library.map(x=>x.id===id?item:x):[...library,item])) return;
@@ -1333,6 +1336,7 @@
             }}),
           button(t('Create','Créer'),()=>saveCollection(),undefined,'bt-create'),
           isCustom&&button(t('Update collection','Mettre à jour la collection'),()=>saveCollection(true),undefined,'bt-update'),
+          unranked,
           updated&&h('small',{role:'status'},t('Collection updated','Collection mise à jour'))),
         h('small',null,t('Includes Stash search, native criteria, Better Filter filters and the checked options. Changes require saving.',
           'La collection reprend la recherche, les critères Stash, les filtres Better Filter et les options cochées. Enregistrer pour conserver les modifications.')),
@@ -1351,10 +1355,10 @@
       save(items);warn('');
     }
     function savePreset() {
-      try {storageOptions(draft);} catch(e) {warn(e.message);return;}
+      try {storageOptions(applied);} catch(e) {warn(e.message);return;}
       const label=name.trim();
       if(!label || list('presets').some(p=>p.name===label)) return warn('name');
-      keep(saved=>[...saved,{name:label,draft:{...draft,smart:null},...ordering(draft)}]);
+      keep(saved=>[...saved,{name:label,draft:{...applied,smart:null},...ordering(applied)}]);
       rename('');
     }
     function restore(p) {
@@ -1471,6 +1475,7 @@
               placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),...invalid('name'),
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
             button(t('☆ Save','☆ Enregistrer'),savePreset)),
+          unranked,
           (filter.searchTerm||filter.criteria.some(c=>c!==current))&&h('small',null,t('Shortcuts leave out the search and Stash criteria. Use a collection to keep them.',
             'Les raccourcis ne gardent ni la recherche ni les critères Stash. Utilise une collection pour les garder.'))));
     }

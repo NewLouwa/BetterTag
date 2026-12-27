@@ -1152,6 +1152,8 @@
       if(failed){warn(failed);return false;}
       setLibrary(next);warn('');return true;
     }
+    // The date signature changes every day, the rule itself does not.
+    const rules=x=>JSON.stringify([x.draft,x.native,x.query,Object.keys(x.flags||{}).filter(k=>x.flags[k]).sort(),{...x.date,signature:null}]);
     function saveCollection(replace=false) {
       const label=title.trim()||(replace?collectionName:'');
       if(!label||(!(replace&&label===collectionName)&&nameTaken(label,library,t,replace?smart.id:null)))
@@ -1163,6 +1165,8 @@
           multi:!!flags.multi,french:!!flags.french,uhd:!!flags.uhd,untagged:!!flags.untagged
         }};
         if(!persist(replace?library.map(x=>x.id===id?item:x):[...library,item])) return;
+        // With new rules, scenes already in the library are not new. The next result sets the baseline again.
+        if(replace&&rules(item)!==rules(currentItem)) localStorage.removeItem('betterTag.seen.'+id);
         loadCollection(item);
       } catch(e) {warn(e.message);}
     }

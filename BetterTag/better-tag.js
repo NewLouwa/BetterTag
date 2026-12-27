@@ -1085,7 +1085,10 @@
   }
   function Panel({toolbar,savedFilters,active,status,apply,renew,tracks,fr,language}) {
     const [draft,set]=R.useState(active?.draft||empty);
-    const [error,warn]=R.useState('');
+    // The number makes a repeated error a new element, so it is announced again.
+    const [{error,times},alarm]=R.useState({error:'',times:0});
+    const warn=id=>alarm(old=>id||old.error?{error:id,times:old.times+1}:old);
+    const invalid=id=>error===id?{'aria-invalid':true,'aria-describedby':'bt-alert'}:{};
     const t=(en,frText)=>fr?frText:en;
     const {filter,setFilter,listSelect}=toolbar;
     const intl=api.libraries.Intl.useIntl();
@@ -1187,7 +1190,7 @@
       const saved=read(localStorage,'tab',active?.draft.smart?'collections':'filters');
       return ['tags','collections'].includes(saved)?saved:'filters';
     });
-    function switchTab(id){write(localStorage,'tab',id);selectTab(id);}
+    function switchTab(id){write(localStorage,'tab',id);selectTab(id);warn('');}
     const [title,setTitle]=R.useState('');
     const [flags,choose]=R.useState(()=>active?.draft.smart||{});
     const [minutes,frequency]=R.useState(()=>read(localStorage,'interval',5));
@@ -1304,7 +1307,7 @@
           h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
           condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
           condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
-          h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),'aria-label':t('Collection name','Nom de la collection'),
+          h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),'aria-label':t('Collection name','Nom de la collection'),...invalid('collectionName'),
             value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
               if(e.key==='Enter'){e.preventDefault();saveCollection();}
             }}),
@@ -1354,11 +1357,11 @@
     }
     const plain={'aria-pressed':undefined};
     const input=(key,title)=>h('input',{className:'text-input form-control form-control-sm',inputMode:'decimal',
-      value:draft[key],placeholder:title,'aria-label':title,maxLength:33,
+      value:draft[key],placeholder:title,'aria-label':title,maxLength:33,...invalid('number'),
       onChange:e=>set({...draft,[key]:e.target.value,exclusive:key==='min'?false:draft.exclusive})});
     function ageUI() {
       const field=(key,label)=>h('input',{className:'text-input form-control form-control-sm',inputMode:'numeric',maxLength:3,
-        value:draft.age?.[key]||'',placeholder:label,'aria-label':t('Performer age ','Âge du performer ')+label,'data-age':key,
+        value:draft.age?.[key]||'',placeholder:label,'aria-label':t('Performer age ','Âge du performer ')+label,'data-age':key,...invalid('age'),
         onChange:e=>set({...draft,age:{min:'',max:'',...draft.age,[key]:e.target.value}})});
       return h('span',{className:'bt-range',title:t('Age on the production date, or the release date if missing. Scenes without a date or a known birthdate are left out.',
         'Âge à la date de production, sinon à la date de sortie. Les scènes sans date ou sans date de naissance connue sont ignorées.')},
@@ -1439,7 +1442,7 @@
               'aria-label':t('Delete ','Supprimer ')+p.name,onClick:()=>keep(saved=>saved.filter(x=>x.name!==p.name))},'×'))),
           h('div',{className:'bt-save'},
             h('input',{className:'text-input form-control form-control-sm',value:name,maxLength:40,
-              placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),
+              placeholder:t('Shortcut name','Nom du raccourci'),'aria-label':t('Shortcut name','Nom du raccourci'),...invalid('name'),
               onChange:e=>rename(e.target.value),onKeyDown:e=>{if(e.key==='Enter'){e.preventDefault();savePreset();}}}),
             button(t('☆ Save','☆ Enregistrer'),savePreset))));
     }
@@ -1469,11 +1472,7 @@
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
         ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),
-      !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
-      !fold&&tab==='filters'&&filterUI(),
-      !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
-      !fold&&tab==='collections'&&collectionUI(),
-      error&&h('span',{role:'alert'},({
+      error&&h('span',{key:'alert'+times,id:'bt-alert',role:'alert'},({
         otherTab:t(...otherTab),
         collectionName:t('Choose a unique collection name.','Choisis un nom de collection unique.'),
         collection:t('Check the collection filters.','Vérifie les filtres de la collection.'),
@@ -1491,7 +1490,11 @@
         dates:t('Choose a valid start and end date.','Vérifier les deux dates et leur ordre.'),
         storage:t('Browser storage unavailable.','Stockage du navigateur indisponible.'),
         name:t('Choose a new shortcut name.','Choisir un nom de raccourci unique.')
-      })[error]||t('Use a positive number or zero.','Saisir un nombre positif ou zéro.')));
+      })[error]||t('Use a positive number or zero.','Saisir un nombre positif ou zéro.')),
+      !fold&&listSelect.selectedIds?.size>0&&h(SceneEditor,{selected:listSelect.selectedIds,t}),
+      !fold&&tab==='filters'&&filterUI(),
+      !fold&&tab==='tags'&&h(TagEditor,{draft:draft.ranking?draft:{...draft,ranking:initialTags()},set,submit,active,t,fr,button}),
+      !fold&&tab==='collections'&&collectionUI());
   }
   // Take Stash's saved filter menu and filter button out of its toolbar, so the panel can host them.
   // Any other toolbar layout is left alone, native buttons included.

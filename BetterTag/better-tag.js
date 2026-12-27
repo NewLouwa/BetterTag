@@ -672,6 +672,10 @@
         button(t('Clear weights','Retirer la pondération'),()=>submit({...draft,ranking:null})),
         selected&&changed&&h('small',null,t('Changes pending','Modifications à appliquer'))));
   }
+  // Stash can be served under a path prefix. It is empty at the root.
+  const base=document.querySelector('base')?new URL(document.baseURI).pathname.replace(/\/+$/,''):'';
+  const path=()=>location.pathname.startsWith(base+'/')?location.pathname.slice(base.length):location.pathname;
+  const onScenes=()=>/^\/scenes\/?$/.test(path());
   const route='/plugins/better-tag';
   const french=()=>localStorage.getItem('betterTag.lang')==='fr';
   // Returns null, or the reason: another tab or the sync changed the library, or storage is full.
@@ -686,7 +690,7 @@
   const to64=bytes=>btoa(Array.from(new Uint8Array(bytes),x=>String.fromCharCode(x)).join(''));
   const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   async function syncRequest(query,variables={}) {
-    const response=await fetch('/graphql',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(20000),
+    const response=await fetch(base+'/graphql',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(20000),
       headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
     if(!response.ok) throw Error('network');
     const {data,errors}=await response.json();
@@ -808,10 +812,10 @@
         },'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
-  const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;}});
+  const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list});
   function LibraryLinks({tags=false,collections=false}) {
     const fr=french();
-    const link=(href,label,current=false,extra={})=>h('a',{href,
+    const link=(href,label,current=false,extra={})=>h('a',{href:base+href,
       className:'btn btn-sm '+(current?'btn-primary':'btn-secondary'),
       'aria-current':current?'page':undefined,...extra},label);
     return h('nav',{className:'bt-library-links d-flex flex-wrap align-items-center mb-3 mt-2',
@@ -826,7 +830,7 @@
   }
   api.patch.after('FilteredTagList',(...args)=>{
     const result=args.pop();
-    return /^\/tags\/?$/.test(location.pathname)?h(R.Fragment,null,h(LibraryLinks,{tags:true}),result):result;
+    return /^\/tags\/?$/.test(path())?h(R.Fragment,null,h(LibraryLinks,{tags:true}),result):result;
   });
   function Grid() {
     const t=(en,fr)=>french()?fr:en;
@@ -892,7 +896,7 @@
       const title=t('Open','Ouvrir');
       return h('article',{key:x.id,draggable:!editing,onDragStart:e=>{drag.current=x.id;e.dataTransfer.setData('text/plain',x.id);},
         onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();move(drag.current,index);drag.current=null;},onDragEnd:()=>drag.current=null},
-        cover&&h('img',{loading:'lazy',src:'/scene/'+cover+'/screenshot',alt:''}),
+        cover&&h('img',{loading:'lazy',src:base+'/scene/'+cover+'/screenshot',alt:''}),
         h('div',{className:'bt-grid-body'},
           h('div',{className:'bt-row'},btn(x.star?'★':'☆',()=>replace({...x,star:!x.star}),{'aria-label':t('Favorite','Favori'),'aria-pressed':!!x.star}),h('strong',null,x.name)),
           x.folder&&h('small',null,x.folder),x.description&&h('div',null,x.description),
@@ -902,8 +906,8 @@
               if(write(localStorage,'seen.'+x.id,ids))update();else warn(t('Storage full','Stockage saturé'));
             })):h('small',null,t('Open to calculate','Ouvrir pour calculer')),
           h('div',{className:'bt-row'},
-            btn(title,()=>{if(write(sessionStorage,'pending',x.id))location.assign('/scenes');else warn(t('Storage unavailable','Stockage indisponible'));},{className:'btn btn-primary btn-sm bt-launch'}),
-            ids.length>0&&btn(t('Random scene','Scène aléatoire'),()=>location.assign('/scenes/'+ids[Math.floor(Math.random()*ids.length)])),
+            btn(title,()=>{if(write(sessionStorage,'pending',x.id))location.assign(base+'/scenes');else warn(t('Storage unavailable','Stockage indisponible'));},{className:'btn btn-primary btn-sm bt-launch'}),
+            ids.length>0&&btn(t('Random scene','Scène aléatoire'),()=>location.assign(base+'/scenes/'+ids[Math.floor(Math.random()*ids.length)])),
             btn(t('Edit','Modifier'),()=>edit(x)),
             btn(t('Duplicate','Dupliquer'),()=>{
               let name=x.name+' (2)',n=3;while(items.some(y=>y.name===name))name=x.name+' ('+(n++)+')';
@@ -924,7 +928,7 @@
       h('div',{hidden:view!=='collections'},
       h(Sync,{t,items,onReceive:next=>{setItems(next);edit(null);filter('');}}),
       h('p',null,t('Create collections in Scenes. Open one to refresh its results.','Crée tes collections dans Scènes. Ouvre une collection pour actualiser ses résultats.')),
-      h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:'/scenes'},t('Scenes','Scènes')),
+      h('div',{className:'bt-row'},h('a',{className:'btn btn-primary btn-sm',href:base+'/scenes'},t('Scenes','Scènes')),
         h('select',{className:'form-control form-control-sm',value:folder,onChange:e=>filter(e.target.value)},
           h('option',{value:''},t('All folders','Tous les dossiers')),h('option',{value:'*'},t('Favorites','Favoris')),
           ...[...new Set(items.map(x=>x.folder).filter(Boolean))].map(v=>h('option',{key:v,value:'/'+v},v))),
@@ -1189,7 +1193,7 @@
       return h('section',{className:'bt-collections'},
         h('div',{className:'bt-row'},
           h('strong',null,t('Smart collections','Collections intelligentes')),
-          h('a',{className:'btn btn-sm btn-primary bt-grid-link',href:route+'?view=collections'},t('Manage collections','Gérer les collections')),
+          h('a',{className:'btn btn-sm btn-primary bt-grid-link',href:base+route+'?view=collections'},t('Manage collections','Gérer les collections')),
           h('small',null,t('Opening a collection replaces the current filters. Exit restores them.',
             'Ouvrir une collection remplace les filtres actuels. Quitter les rétablit.')),
           h('label',null,t('Auto refresh','Actualisation'),
@@ -1458,7 +1462,7 @@
     const tags=scene.tags||[];
     if(!tags.length)return null;
     return h('div',{className:'bt-video-tags',onClick:e=>e.stopPropagation()},
-      ...(all?tags:tags.slice(0,5)).map(tag=>h('a',{key:tag.id,href:api.utils.NavUtils.makeTagScenesUrl(tag),
+      ...(all?tags:tags.slice(0,5)).map(tag=>h('a',{key:tag.id,href:base+api.utils.NavUtils.makeTagScenesUrl(tag),
         title:(french()?'Voir les scènes · ':'View scenes · ')+tag.name,
         onClick:e=>{
           if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){
@@ -1469,12 +1473,12 @@
   }
   api.patch.after('ScenePlayer',(...args)=>{
     const result=args.pop(),scene=args[0]?.scene;
-    if(!scene?.tags?.length||!/^\/scenes\/\d+\/?$/.test(location.pathname))return result;
+    if(!scene?.tags?.length||!/^\/scenes\/\d+\/?$/.test(path()))return result;
     return h(R.Fragment,null,result,h(VideoTags,{key:scene.id,scene}));
   });
   api.patch.after('SceneCard.Details',(...args)=>{
     const result=args.pop();
-    return /^\/scenes\/?$/.test(location.pathname)?
+    return onScenes()?
       h(R.Fragment,null,result,h(CardMetrics,{id:args[0].scene.id}),h(VideoTags,{scene:args[0].scene})):result;
   });
   const dateQuery=A.gql`query BetterTagCardDates($ids:[ID!]){
@@ -1510,11 +1514,11 @@
   }
   api.patch.after('SceneList',(...args)=>{
     const result=args.pop(),scenes=args[0].scenes;
-    return /^\/scenes\/?$/.test(location.pathname)&&scenes?.length?h(CardDates,{scenes},result):result;
+    return onScenes()&&scenes?.length?h(CardDates,{scenes},result):result;
   });
   api.patch.after('SceneCard.Overlays',(...args)=>{
     const result=args.pop();
-    if (!/^\/scenes\/?$/.test(location.pathname)) return result;
+    if (!onScenes()) return result;
     const bytes=size(args[0].scene.files);
     const badge=h(R.Fragment,null,h(AddedBadge,{id:args[0].scene.id}),h(MatchBadge,{id:args[0].scene.id}));
     if (bytes==null) return h(R.Fragment,null,result,badge);
@@ -1524,7 +1528,7 @@
   });
   api.patch.instead('FilteredSceneList',(...args)=>{
     const original=args.pop();
-    return args[0].view==='scenes' && /^\/scenes\/?$/.test(location.pathname)
+    return args[0].view==='scenes' && onScenes()
       ? h(Scope,{original,params:args}) : h(original,args[0]);
   });
 })();

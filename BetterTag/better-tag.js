@@ -648,6 +648,8 @@
     const client=A.useApolloClient();
     const [tags,loaded]=R.useState(null);
     const [retry,reload]=R.useState(0);
+    // Lines have no identity of their own. Text typed in a search would stay at its position, so removing a line starts the pickers afresh.
+    const [removed,shift]=R.useReducer(n=>n+1,0);
     R.useEffect(()=>{
       let live=true;
       tagDirectory(client,retry>0).then(data=>{
@@ -672,13 +674,13 @@
         tags===false&&button(t('Retry','Réessayer'),()=>reload(retry+1)),
         tags===null&&h('span',null,'…')),
       tags&&h('div',{className:'bt-slots'},spec.slots.map((slot,index)=>
-        h('div',{key:index,className:'bt-tag-rule'},
+        h('div',{key:removed+'-'+index,className:'bt-tag-rule'},
           h('div',{className:'bt-mode-row'},
             h('select',{className:'btn-secondary form-control form-control-sm bt-mode','aria-label':t('Role ','Rôle ')+(index+1),value:slot.mode||'prefer',
               onChange:e=>edit({slots:spec.slots.map((s,i)=>i===index?{...s,mode:e.target.value}:s)})},
               ...Object.entries(modes).map(([mode,names])=>h('option',{key:mode,value:mode},t(...names)))),
             spec.slots.length>3&&h('button',{type:'button',className:'btn btn-sm btn-secondary','aria-label':t('Remove slot ','Retirer la ligne ')+(index+1),
-              onClick:()=>edit({slots:spec.slots.filter((_,i)=>i!==index)})},'×')),
+              onClick:()=>{shift();edit({slots:spec.slots.filter((_,i)=>i!==index)});}},'×')),
           h(TagSlot,{index,slot,t,tags,share:slot.id&&slot.mode!=='except'?
             ((slot.mode==='penalty'?-1:1)*100*(Number(slot.weight)||0)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
             update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})})))),

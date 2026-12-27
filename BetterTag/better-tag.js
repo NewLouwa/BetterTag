@@ -508,7 +508,7 @@
         fetchPolicy:'no-cache',context:{queryDeduplication:false,fetchOptions:{signal}}});
       async function load() {
         const {filter,scene_filter}=op.variables;
-        const base={...filter,per_page:500,page:1};
+        const base={...filter,per_page:2000,page:1};
         if (filter.sort==='filesize') Object.assign(base,{sort:'id',direction:'ASC'});
         const withTags=!!(range.tags||range.smart?.untagged||range.logic?.refs.size);
         const technical=!!(range.video||range.logic),details=!!(range.options||range.logic);

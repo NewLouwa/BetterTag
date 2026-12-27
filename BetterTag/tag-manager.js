@@ -365,7 +365,7 @@
         return ()=>{live=false;};
       },[refresh]);
       R.useEffect(()=>{more(40);},[issue,query,view]);
-      const compared=R.useRef();
+      const compared=R.useRef(),wanted=R.useRef('');
       R.useEffect(()=>{compared.current?.focus();},[comparison]);
       const map=R.useMemo(()=>new Map(tags.map(x=>[x.id,x])),[tags]);
       const graph=R.useMemo(()=>treeFlags(tags),[tags]);
@@ -391,9 +391,16 @@
         go(name);filter(filterKey);search('');mark([]);compare(null);enter('');dest('');actions.say('');
       }
       function showStats(x){
-        if(working||plan)return;
-        pickView('stats');focus(x.id);measure(null);
-        run(async()=>measure(aggregate(await scenesFor(x.id,true),x.id)));
+        if(plan||working&&!wanted.current)return;
+        pickView('stats');focus(x.id);measure(null);wanted.current=x.id;
+        // A tag chosen while another one loads takes its place.
+        run(async()=>{
+          try{for(let id;id!==wanted.current;){
+            id=wanted.current;
+            const data=aggregate(await scenesFor(id,true),id);
+            if(id===wanted.current)measure(data);
+          }}finally{wanted.current='';}
+        });
       }
       const scenesLink=x=>h('a',{className:'btn btn-sm btn-secondary btm-open',
         onClick:e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){write(sessionStorage,'size',null);write(sessionStorage,'period',null);}},
@@ -612,7 +619,7 @@
           disabled:working||!!plan,onClick:()=>pickView(key,key==='clean'?'unused':'all')},label)),
           btn(t('Refresh','Actualiser'),()=>{measure(null);compare(null);mark([]);reload(n=>n+1);},'',working||!!plan)),
         error&&h('p',{role:'alert'},t('Some counts unavailable. Refresh to retry.','Certains compteurs sont indisponibles. Actualise pour réessayer.')),
-        report,progress?h('p',{role:'status'},progress):h('fieldset',{disabled:working||!!plan},
+        report,progress?h('p',{role:'status'},progress):h('fieldset',{disabled:working&&view!=='stats'||!!plan},
           ({overview:dashboard,tags:table,clean:table,duplicates,tree,stats:statistics,history}[view]||dashboard)()));
     }
     return {Manager,SceneEditor};

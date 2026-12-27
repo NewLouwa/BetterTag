@@ -109,7 +109,7 @@
       recipe('week',t('Added in the last 7 days','Ajouts des 7 derniers jours'),{},{days:7},{},'created_at'),
       recipe('large',t('Unplayed over 10 GB','Jamais regardées > 10 Go'),{min:'10',exclusive:true,storage:{...defaults,unseen:true}}),
       recipe('month',t('4K+ added this month','4K et plus ce mois-ci'),{},{month:true},{uhd:true},'created_at'),
-      recipe('bare',t('Untagged over 2 GB','Sans tags > 2 Go'),{min:'2',exclusive:true},null,{untagged:true}),
+      recipe('bare',t('Untagged over 2 GB','Sans étiquette > 2 Go'),{min:'2',exclusive:true},null,{untagged:true}),
       recipe('multi',t('Multiple audio tracks','Plusieurs pistes audio'),{},null,{multi:true}),
       recipe('french',t('French subtitles','Sous-titres français'),{},null,{french:true}),
       recipe('save',t('Potential savings at 5 Mb/s','Gain potentiel à 5 Mb/s'),{storage:{...defaults,gains:true}})
@@ -632,15 +632,15 @@
       h('strong',null,index+1),
       h('div',{className:'bt-picker',ref:box},
         slot.id?h('button',{type:'button',className:'btn btn-secondary btn-sm bt-chosen',
-          title:t('Remove tag','Retirer le tag'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
+          title:t('Remove tag','Retirer l’étiquette'),onClick:()=>choose(null)},(selected?.name||slot.name)+' ×'):
         h('input',{className:'text-input form-control form-control-sm',type:'search',autoComplete:'off',value:query,
-          'aria-label':'Tag '+(index+1),placeholder:t('Tag or alias','Tag ou alias'),role:'combobox',
+          'aria-label':t('Tag ','Étiquette ')+(index+1),placeholder:t('Tag or alias','Étiquette ou alias'),role:'combobox',
           'aria-expanded':open&&found.length>0,'aria-controls':'bt-results-'+index,
           'aria-activedescendant':open&&found[cursor]?'bt-choice-'+index+'-'+cursor:undefined,
           onFocus:()=>toggle(true),onClick:()=>toggle(true),onBlur:()=>toggle(false),onKeyDown:key,
           onChange:e=>{search(e.target.value);focus(0);toggle(true);}}),
         open&&!slot.id&&!found.length&&h('div',{className:'bt-results',role:'status'},h('small',null,t('No match','Aucun résultat'))),
-        open&&!slot.id&&found.length>0&&h('div',{className:'bt-results',role:'listbox',id:'bt-results-'+index,'aria-label':'Tags'},
+        open&&!slot.id&&found.length>0&&h('div',{className:'bt-results',role:'listbox',id:'bt-results-'+index,'aria-label':t('Tags','Étiquettes')},
           ...found.map((tag,i)=>h('button',{key:tag.id,type:'button',role:'option','aria-selected':i===cursor,
             id:'bt-choice-'+index+'-'+i,tabIndex:-1,
             onMouseDown:e=>e.preventDefault(),onClick:()=>choose(tag)},tag.name,
@@ -676,9 +676,9 @@
       onChange:()=>edit({[field]:!spec[field]})}),label);
     return h('section',{className:'bt-tags'},
       h('div',{className:'bt-row'},
-        h('strong',null,t('Tag weights','Pondération des tags')),
+        h('strong',null,t('Tag weights','Pondération des étiquettes')),
         h('small',null,t('Up to ten tags. Each OR group needs a match. EXCEPT always wins. Penalties subtract weight.',
-          'Dix tags maximum. Chaque groupe OU exige une correspondance. SAUF est prioritaire. Les pénalités soustraient du poids.')),
+          'Dix étiquettes maximum. Chaque groupe OU exige une correspondance. SAUF est prioritaire. Les pénalités soustraient du poids.')),
         tags===false&&button(t('Retry','Réessayer'),()=>reload(retry+1)),
         tags===null&&h('span',null,'…')),
       tags&&h('div',{className:'bt-slots'},spec.slots.map((slot,index)=>
@@ -692,14 +692,14 @@
           h(TagSlot,{index,slot,t,tags,share:slot.id&&slot.mode!=='except'?
             ((slot.mode==='penalty'?-1:1)*100*(Number(slot.weight)||0)/(total||100)).toLocaleString(fr?'fr':'en',{maximumFractionDigits:2}):'—',
             update:patch=>edit({slots:spec.slots.map((s,i)=>index===i?{...s,...patch}:s)})})))),
-      spec.slots.length<10&&button(t('+ Add tag','+ Ajouter un tag'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),undefined,'bt-add-tag'),
-      missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire le tag indisponible.')),
+      spec.slots.length<10&&button(t('+ Add tag','+ Ajouter une étiquette'),()=>edit({slots:[...spec.slots,{id:'',name:'',weight:'10',mode:'prefer'}]}),undefined,'bt-add-tag'),
+      missing&&h('span',{role:'alert'},t('Remove the unavailable tag.','Retire l’étiquette indisponible.')),
       h('div',{className:'bt-row'},
         h('label',null,t('Minimum score','Score minimum'),
           h('input',{type:'text',className:'text-input form-control form-control-sm bt-threshold',inputMode:'numeric',
             value:spec.threshold,maxLength:3,onChange:e=>edit({threshold:e.target.value})}),'%'),
-        option('all',t('Require all tags','Exiger tous les tags')),
-        option('descendants',t('Include subtags','Inclure les sous-tags')),
+        option('all',t('Require all tags','Exiger toutes les étiquettes')),
+        option('descendants',t('Include subtags','Inclure les sous-étiquettes')),
         h('select',{className:'btn-secondary form-control form-control-sm','aria-label':t('Ranking','Classement'),
           value:spec.order,onChange:e=>edit({order:e.target.value})},
           h('option',{value:'DESC'},t('Relevance → size ↓','Pertinence → taille ↓')),
@@ -925,7 +925,7 @@
       link(route,fr?'Gestion':'Management',!tags&&!collections),
         link(route+'?view=collections','Collections',collections),
       link('/tags',fr?'Gérer les étiquettes':'Manage tags',tags,{'data-bt-tags':true}),
-      link('/scenes',fr?'Classer par tags':'Rank by tags',false,{onClick:e=>{
+      link('/scenes',fr?'Classer par étiquettes':'Rank by tags',false,{onClick:e=>{
         if(plainClick(e))write(sessionStorage,'openWeights',true);
       }}),
       languageButton(fr,()=>{onLanguage(saveLanguage(!fr));update();}));
@@ -1149,7 +1149,7 @@
     const applied={...draft,ranking:active?.draft.ranking};
     const submitFields=()=>submit(applied,false,false,draft);
     const unranked=(draft.ranking?.slots.some(s=>s.id)||active?.range.tags)&&JSON.stringify(draft.ranking)!==JSON.stringify(applied.ranking)&&
-      h('small',null,t('The tag ranking is not applied yet, so it is not saved.','Le classement par tags n’est pas encore appliqué, il n’est donc pas enregistré.'));
+      h('small',null,t('The tag ranking is not applied yet, so it is not saved.','Le classement par étiquettes n’est pas encore appliqué, il n’est donc pas enregistré.'));
     function sort(direction,field='filesize') {
       const next=filter.setSortBy(field);
       next.sortDirection=direction;
@@ -1347,7 +1347,7 @@
         h('div',{className:'bt-row'},
           h('strong',null,t('Save current filters','Enregistrer les filtres actuels')),
           h('span',null,t('Also require:','Exiger aussi :')),
-          condition('uhd','4K+'),condition('untagged',t('No tags','Sans tags')),
+          condition('uhd','4K+'),condition('untagged',t('No tags','Sans étiquette')),
           condition('multi',t('Multi-audio','Audio multiple')),condition('french',t('French subs','Sous-titres FR')),
           h('input',{className:'text-input form-control form-control-sm bt-collection-name',placeholder:t('Collection name','Nom de la collection'),'aria-label':t('Collection name','Nom de la collection'),...invalid('collectionName'),
             value:title,maxLength:55,onChange:e=>setTitle(e.target.value),onKeyDown:e=>{
@@ -1416,7 +1416,7 @@
       (active?.draft.min||active?.draft.max)&&[t('Size','Taille'),()=>part({min:'',max:'',exclusive:false})],
       active?.draft.storage&&[t('Storage','Stockage'),()=>part({storage:null})],
       active?.range.video&&[t('Video','Vidéo')+' ('+active.draft.video.length+')',()=>part({video:[]})],
-      active?.range.tags&&['Tags',()=>part({ranking:null})],
+      active?.range.tags&&[t('Tags','Étiquettes'),()=>part({ranking:null})],
       current&&[t('Added','Ajout'),()=>added(null)],
       active?.range.age&&[t('Performer age ','Âge ')+(active.range.age.hi==null?'≥ '+active.range.age.lo:
         active.range.age.lo+' – '+active.range.age.hi),()=>part({age:null})],
@@ -1439,7 +1439,7 @@
             h(api.components.Icon,{icon:api.libraries.FontAwesomeSolid.faFilter}),
             h('span',null,t('Advanced Stash filters','Filtres Stash avancés')+(filter.count()?' ('+filter.count()+')':''))),
           // Each button opens Stash's own editor on that criterion.
-          ...[['tags','Tags','Tags'],['performers','Performers','Performers'],['studios','Studio','Studio'],['rating100','Rating','Note'],
+          ...[['tags','Tags','Étiquettes'],['performers','Performers','Performers'],['studios','Studio','Studio'],['rating100','Rating','Note'],
             ['duration','Duration','Durée'],['resolution','Resolution','Résolution'],['path','Path','Chemin']].map(([type,en,frText])=>
             button(t(en,frText),()=>toolbar.showEditFilter(type),filter.criteriaFor(type).length>0,'bt-criterion-'+type))),
         row(t('Size','Taille'),
@@ -1511,9 +1511,9 @@
       smart&&h('span',{className:'bt-current'},collectionName,' · ',minutes+' min'),
       active&&h('span',{className:'bt-status',role:'status'},
         (active.range.tags?(active.range.tags.order!=='native'&&filter.sortBy==='filesize'?
-          t('Relevance · ','Pertinence · '):t('Tag score · ','Score tags · ')):'')+
+          t('Relevance · ','Pertinence · '):t('Tag score · ','Score par étiquettes · ')):'')+
         (active.draft.storage?t('Storage · ','Stockage · '):'')+(active.draft.min||active.draft.max?(active.draft.exclusive?'> ':'')+(active.draft.min||'0')+' – '+(active.draft.max||'∞')+' '+labels[active.draft.unit]+' · ':''),
-        status.missingTag?t('Tag unavailable','Tag indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
+        status.missingTag?t('Tag unavailable','Étiquette indisponible'):status.failed?t('Load failed','Échec du chargement'):status.count!=null?
           status.count+(status.count===1?t(' scene',' scène'):t(' scenes',' scènes'))+
             (status.unknown?' · '+status.unknown+t(' unknown excluded',status.unknown===1?' inconnue exclue':' inconnues exclues'):'')+
             (status.ageless?' · '+status.ageless+t(' without known age excluded',' sans âge connu exclue'+(status.ageless===1?'':'s')):''):
@@ -1528,7 +1528,7 @@
         chips.length>0&&button(t('Reset','Réinitialiser'),reset,undefined,'bt-reset'),
         languageButton(fr,()=>saveLanguage(!fr)?language(!fr):warn('storage'))),
       !fold&&h('div',{className:'bt-tabs',role:'group','aria-label':'Better Filter'},
-        ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par tags'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
+        ...[['filters',t('Filters','Filtres'),filtering],['tags',t('Rank by tags','Classer par étiquettes'),active?.range.tags],['collections','Collections',smart]].map(([id,label,on])=>
           h('button',{key:id,type:'button','aria-pressed':tab===id,className:'bt-open-'+id,onClick:()=>switchTab(id)},label,on?' •':''))),
       error&&h('span',{key:'alert'+times,id:'bt-alert',role:'alert'},({
         otherTab:t(...otherTab),
@@ -1538,10 +1538,10 @@
         logic:t('Complete at least one active rule and check the groups.','Complète au moins une règle active et vérifie les groupes.'),
         conflict:t('Conflicting rules in an AND group.','Règles incompatibles dans un groupe ET.'),
         video:t('Check video values. Use positive numbers and ratios such as 16:9.','Vérifie les valeurs vidéo. Utilise des nombres positifs et des ratios comme 16:9.'),
-        mode:t('Check tag roles (10 max).','Vérifie les rôles des tags (10 maximum).'),
-        duplicate:t('Select each tag only once.','Choisis chaque tag une seule fois.'),
+        mode:t('Check tag roles (10 max).','Vérifie les rôles des étiquettes (10 maximum).'),
+        duplicate:t('Select each tag only once.','Choisis chaque étiquette une seule fois.'),
         percent:t('Use whole numbers from 0 to 100.','Utilise des nombres entiers de 0 à 100.'),
-        zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins un tag choisi.'),
+        zero:t('Give at least one selected tag a positive weight.','Donne un poids positif à au moins une étiquette choisie.'),
         target:t('Choose a target bitrate above zero.','Choisis un débit cible supérieur à zéro.'),
         age:t('Use whole ages from 18.','Utilise un âge entier à partir de 18.'),
         range:t('Minimum exceeds maximum.','Le minimum dépasse le maximum.'),
@@ -1633,7 +1633,7 @@
             write(sessionStorage,'size',null);write(sessionStorage,'period',null);
           }
         }},tag.name||'#'+tag.id)),
-      tags.length>5&&h('button',{type:'button','aria-expanded':all,'aria-label':all?undefined:'+'+(tags.length-5)+' tags',onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
+      tags.length>5&&h('button',{type:'button','aria-expanded':all,'aria-label':all?undefined:'+'+(tags.length-5)+(fr?' étiquettes':' tags'),onClick:()=>expand(!all)},all?(fr?'Moins':'Less'):'+'+(tags.length-5)));
   }
   api.patch.after('ScenePlayer',(...args)=>{
     const result=args.pop(),scene=args[0]?.scene;

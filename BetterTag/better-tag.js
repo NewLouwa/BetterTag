@@ -520,7 +520,7 @@
           const rows=await collect(async page=>{
             signal.throwIfAborted();
           return (await query((details?detailed:minimal)(!!range.age),{withTags,dims,subs,technical,scene_filter,filter:{...base,page}})).data.findScenes;
-          },(n,total)=>{if(!signal.aborted) report({n,total});});
+          },(n,total)=>{if(!signal.aborted) report(s=>({n,total,cards:s.cards}));});
           signal.throwIfAborted();
           Object.assign(cache,{key,rows,time:Date.now()});
         }
@@ -554,6 +554,7 @@
     }));
     const isolated=new A.ApolloClient({link,cache:new A.InMemoryCache(),connectToDevTools:false});
     const client=Object.create(parent);
+    client.renew=()=>isolated.reFetchObservableQueries().catch(()=>{}); // report() already shows the failure
     client.watchQuery=options=>{
       const name=options.query.definitions.find(d=>d.kind==='OperationDefinition')?.name?.value;
       if (name!=='FindScenes'||!options.variables?.filter||options.variables.scene_ids)
@@ -983,7 +984,7 @@
       h('button',{key:item.id,type:'button','aria-pressed':on,className:'btn btn-sm '+(on?'btn-primary':'btn-secondary'),
         onClick:()=>onPick(next.changePage(1))},item.name)));
   }
-  function Panel({toolbar,savedFilters,active,status,apply,tracks,fr,language}) {
+  function Panel({toolbar,savedFilters,active,status,apply,renew,tracks,fr,language}) {
     const [draft,set]=R.useState(active?.draft||empty);
     const [error,warn]=R.useState('');
     const t=(en,frText)=>fr?frText:en;
@@ -1108,7 +1109,7 @@
         if(status.count==null&&!status.failed) return;
         if(!due(now,refreshAt.current,minutes,document.visibilityState==='visible',selected)) return;
         refreshAt.current=now;
-        apply({...active},true);
+        if(status.failed) apply({...active},true);else renew();
       }
       const timer=setInterval(refresh,10000);
       document.addEventListener('visibilitychange',refresh);
@@ -1444,8 +1445,10 @@
     const client=R.useMemo(()=>active?scopedClient(parent,active.range,cache.current,report,index):parent,
       [parent,active,index?.items,index?.pending,index?.cursor,index?.unavailable]);
     const apply=(value,refresh)=>{if(refresh){cache.current.key=null;directory=null;}write(sessionStorage,'size',value?.draft||null);report({});setActive(value);};
+    // Ask the same list again, so the cards and the scroll position stay until the new result is there.
+    const renew=()=>{cache.current.key=null;directory=null;client.renew();};
     return h(A.ApolloProvider,{client},h(Lang.Provider,{value:fr},h(Metrics.Provider,{value:status.cards},
-      h(Inner,{original,params,active,status,apply,tracks,fr,language}))));
+      h(Inner,{original,params,active,status,apply,renew,tracks,fr,language}))));
   }
   function Inner({original,params,...props}) {
     return decorate(original(...params),props);

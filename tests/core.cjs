@@ -331,3 +331,19 @@ test('an EXCEPT tag needs no weight',()=>{
  assert.equal(makeScorer(spec,tags)([]),100);
  assert.throws(()=>weights({...initialTags(),slots:[{id:'a',mode:'and',weight:''}]}),/percent/);
 });
+test('collection import accepts real exports and rejects malformed items',()=>{
+ const {validCollection}=require('../BetterTag/better-tag.js');
+ const good={id:'custom-1',name:'A',query:'',sort:'date',direction:'DESC',draft:{min:'1',max:'',unit:1},date:null,flags:{},
+   native:{tags:{modifier:'INCLUDES',value:{items:[{id:'1',label:'Forest'}],excluded:[],depth:0}}}};
+ const ranked=order=>({draft:{...good.draft,ranking:{...initialTags(),order}}});
+ for(const patch of [{},{date:{days:7,signature:'x'}},{date:{month:true}},{date:{from:'2024-02-28',to:'2024-02-29'}},{date:{fixed:['BETWEEN','2024-01-01','']}},
+   {date:{fixed:['IS_NULL',null,'']}},{folder:'F',description:null},ranked('ASC'),ranked('native')])
+   assert(validCollection(JSON.parse(JSON.stringify({...good,...patch}))),JSON.stringify(patch));
+ for(const item of recipes(en=>en))assert(validCollection(item),item.id);
+ for(const bad of [null,5,[],{}])assert.equal(validCollection(bad),false);
+ for(const patch of [{name:' '},{name:5},{query:null},{sort:1},{direction:'UP'},{native:[]},{native:null},{draft:null},{draft:{...good.draft,min:'x'}},
+   {draft:{...good.draft,logic:{op:'and'}}},{flags:5},{folder:5},{description:{}},{date:5},{date:{}},{date:{days:'x'}},{date:{days:0}},{date:{days:1.5}},{date:{month:'x'}},
+   {date:{fixed:5}},{date:{fixed:['BETWEEN']}},{date:{fixed:['BETWEEN',{a:1},{b:2}]}},{date:{fixed:[null,'2024-01-01']}},{date:{from:{a:1},to:'2024-01-01'}},
+   {date:{from:'2024-01-01'}},{date:{from:'2024-13-01',to:'2024-13-02'}},{native:{tags:{value:{items:[{id:'1',label:{a:1}}]}}}},ranked('X')])
+   assert.equal(validCollection({...good,...patch}),false,JSON.stringify(patch));
+});

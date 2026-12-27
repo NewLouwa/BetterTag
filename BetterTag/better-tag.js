@@ -420,6 +420,27 @@
     next.setDate(next.getDate()+1);
     return {modifier:'BETWEEN',value:spec.from,value2:since(1,next)};
   }
+  function validDate(spec) {
+    if(spec==null) return true;
+    if(typeof spec!=='object') return false;
+    if(spec.fixed!=null) return Array.isArray(spec.fixed)&&[2,3].includes(spec.fixed.length)&&typeof spec.fixed[0]==='string'&&
+      spec.fixed.every(v=>v==null||typeof v==='string');
+    if(spec.month!=null) return spec.month===true;
+    if(spec.days!=null) return Number.isInteger(spec.days)&&spec.days>0&&spec.days<=36500;
+    return [spec.from,spec.to].every(v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(Date.parse(v)));
+  }
+  // An imported file is checked in full: a wrong date or label would break the Scenes page on opening.
+  function validCollection(x) {
+    const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+    const text=v=>typeof v==='string';
+    const labels=v=>!v||typeof v!=='object'||Object.entries(v).every(([k,o])=>k==='label'?text(o):labels(o));
+    if(!record(x)||!text(x.name)||!x.name.trim()||!text(x.query)||!text(x.sort)||!['ASC','DESC'].includes(x.direction)||
+      ![x.native,x.draft,x.flags].every(record)||[x.description,x.folder].some(v=>v!=null&&!text(v))||
+      !validDate(x.date)||!labels(x.native)) return false;
+    const order=x.draft.ranking?.order;
+    if(order!=null&&!['DESC','ASC','native'].includes(order)) return false;
+    try {storageOptions(x.draft);return true;} catch {return false;}
+  }
   function read(storage,key,fallback) {
     try {return JSON.parse(storage.getItem('betterTag.'+key))??fallback;} catch {return fallback;}
   }
@@ -447,7 +468,7 @@
     return value.toLocaleString(fr?'fr':'en',{maximumFractionDigits:2})+' '+label;
   }
   if (typeof window==='undefined') {
-    module.exports={list,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
+    module.exports={list,validCollection,ageAt,sceneAges,videoRules,librarySize,bounds,size,select,collect,since,dateInput,measurements,summarize,storageOptions,defaults,weights,makeScorer,initialTags,tagText,smartMatch,monthStart,due,recipes};
     return;
   }
   const api=window.PluginApi, R=api.React, h=R.createElement, A=api.libraries.Apollo;
@@ -862,14 +883,9 @@
           if(['__proto__','constructor','prototype'].includes(key))throw Error();
           return value;
         });
-        if(data.version!==1||!Array.isArray(data.items)||!data.items.length||data.items.length>500)throw Error();
+        if(data.version!==1||!Array.isArray(data.items)||!data.items.length||data.items.length>500||!data.items.every(validCollection))throw Error();
         const names=new Set(items.map(x=>x.name));
         const incoming=data.items.map((x,i)=>{
-          if(typeof x.name!=='string'||!x.name.trim()||typeof x.query!=='string'||typeof x.sort!=='string'||
-            !['ASC','DESC'].includes(x.direction)||!x.native||typeof x.native!=='object'||Array.isArray(x.native)||
-            !x.draft||typeof x.draft!=='object'||!x.flags||typeof x.flags!=='object'||
-            [x.description,x.folder].some(v=>v!=null&&typeof v!=='string'))throw Error();
-          storageOptions(x.draft);
           let name=x.name,n=2;while(names.has(name))name=x.name+' ('+(n++)+')';names.add(name);
           return {...x,name,id:'custom-'+Date.now()+'-'+i};
         });

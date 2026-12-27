@@ -910,7 +910,8 @@
         button(t('Pair','Associer'),join,'join')),
       h('small',null,t('Only collections sync. Keep your code private.','Seules les collections sont synchronisées. Garde le code privé.')));
   }
-  const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list});
+  const {Manager,SceneEditor}=window.BetterTagManager({R,h,read,write,request:syncRequest,librarySize,reset:()=>{directory=null;},base,french,list,
+    directory:()=>tagDirectory(api.utils.StashService.getClient())});
   function LibraryLinks({tags=false,collections=false,onLanguage=()=>{}}) {
     const [,update]=R.useReducer(n=>n+1,0);
     const fr=french();

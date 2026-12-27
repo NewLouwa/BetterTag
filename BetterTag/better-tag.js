@@ -991,6 +991,8 @@
           editing?.id===x.id&&h('form',{onSubmit:e=>{
             e.preventDefault();const name=editing.name.trim();
             if(!name||(name!==x.name&&nameTaken(name,items,t,x.id)))return warn(t('Choose a unique name','Choisis un nom unique'));
+            if(data&&editing.cover&&editing.cover!==x.cover&&!ids.includes(editing.cover))
+              return warn(t('This scene is not in the last result of the collection.','Cette scène n’est pas dans le dernier résultat de la collection.'));
             replace({...editing,name});filter('');
           }},...[['name',t('Name','Nom')],['folder',t('Folder','Dossier')],['description','Description'],['cover',t('Cover scene ID','ID de la scène de couverture')]].map(([k,label])=>
             h('label',{key:k},label,h('input',{className:'text-input form-control',autoFocus:k==='name',maxLength:k==='description'?500:80,value:editing[k]??'',onChange:e=>edit({...editing,[k]:k==='cover'?Number(e.target.value)||'':e.target.value})}))),
